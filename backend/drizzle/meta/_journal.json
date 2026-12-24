@@ -8,6 +8,13 @@
       "when": 1798100318147,
       "tag": "0000_auth",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798106672135,
+      "tag": "0001_rename_user_site",
+      "breakpoints": true
     }
   ]
 }

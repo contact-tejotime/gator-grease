@@ -6,7 +6,7 @@ Management system for a grease trap cleaning company: office, technicians and cu
 | --- | --- | --- |
 | `backend` | REST API: Node.js, Express, PostgreSQL | 4000 |
 | `admin-panel` | Site for the owner and office staff: Next.js | 3000 |
-| `frontend-userside` | Site for technicians and customers: Next.js | 3001 |
+| `frontend-user` | Site for technicians and customers: Next.js | 3001 |
 | `docs` | Requirements and the design prototype | |
 
 The browser only talks to the two sites. Each site passes `/api` on to the backend.
@@ -35,12 +35,14 @@ The sample logins all use the `SEED_PASSWORD` from `backend/.env`:
 | luis@example.com | Technician | http://localhost:3001 |
 | maria@example.com | Customer | http://localhost:3001 |
 
+These addresses receive nothing. To try out emails, set `SEED_EMAILS` to addresses you can read before you add the sample data. They then replace the ones above.
+
 ## Tests
 
 | Command | Folder | What it checks |
 | --- | --- | --- |
 | `npm test` | `backend` | Every API route. Empties `gator_grease_test` first. |
-| `npm run e2e` | `admin-panel`, `frontend-userside` | The pages in Chrome at 360px and 1280px |
+| `npm run e2e` | `admin-panel`, `frontend-user` | The pages in Chrome at 360px and 1280px |
 | `npm run lint`, `npm run typecheck` | all three | Code rules and types |
 
 Before `npm run e2e`, run `npm run build` in both sites. Run one test command at a time: they share the test database.
@@ -55,14 +57,14 @@ Create a PostgreSQL database, then one application per folder. For each applicat
 
 **Backend**
 
-- Set every variable from `backend/.env.example` except `TEST_DATABASE_URL` and `SEED_PASSWORD`.
-- `NODE_ENV` is `production`. `ADMIN_URL` and `USERSIDE_URL` are the public https addresses of the two sites.
+- Set every variable from `backend/.env.example` except `TEST_DATABASE_URL`, `SEED_PASSWORD` and `SEED_EMAILS`.
+- `NODE_ENV` is `production`. `ADMIN_URL` and `USER_URL` are the public https addresses of the two sites.
 - Create a new `APP_SECRET`. Do not reuse the one from your computer.
 - Add a persistent volume at `/data/uploads` and set `UPLOAD_DIR` to that path.
 - It needs no public address. The two sites reach it over the internal network.
 - Migrations run on every start, before the API opens.
 
-**Admin panel and user side**
+**Admin panel and user site**
 
 - Set `BACKEND_URL` to the internal address of the backend, for example `http://<container name>:4000`.
 - The port is 3000 in both.

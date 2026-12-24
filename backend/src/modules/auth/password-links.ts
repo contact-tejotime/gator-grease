@@ -49,7 +49,7 @@ export async function createLink(
     tokenHash: hashToken(token),
     expiresAt: new Date(now().getTime() + hours * HOUR),
   });
-  const base = site === "admin" ? config.adminUrl : config.usersideUrl;
+  const base = site === "admin" ? config.adminUrl : config.userUrl;
   return `${base}/${PATHS[purpose]}/${token}`;
 }
 

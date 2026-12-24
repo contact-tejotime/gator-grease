@@ -2,7 +2,12 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 import { loadConfig } from "../src/config.ts";
-import { SAMPLE_COMPANY, SAMPLE_PEOPLE, seed } from "../src/db/seed.ts";
+import {
+  SAMPLE_COMPANY,
+  SAMPLE_PEOPLE,
+  samplePeople,
+  seed,
+} from "../src/db/seed.ts";
 import {
   companies,
   sessions,
@@ -27,7 +32,7 @@ describe("settings", () => {
     DATABASE_URL: "postgresql://localhost/x",
     APP_SECRET: "x".repeat(32),
     ADMIN_URL: "http://localhost:3000/",
-    USERSIDE_URL: "http://localhost:3001",
+    USER_URL: "http://localhost:3001",
     UPLOAD_DIR: "/data",
   };
 
@@ -181,6 +186,25 @@ describe("daily clean-up", () => {
 });
 
 describe("sample data", () => {
+  it("takes real addresses from SEED_EMAILS, in order", () => {
+    expect(samplePeople("")).toEqual(SAMPLE_PEOPLE);
+    const people = samplePeople("A@x.com, b@x.com,c@x.com,d@x.com,e@x.com");
+    expect(people.map(({ name, email }) => [name, email])).toEqual([
+      ["Mitul", "a@x.com"],
+      ["Drashya", "b@x.com"],
+      ["Luis Ramos", "c@x.com"],
+      ["Jay", "d@x.com"],
+      ["Maria Lopez", "e@x.com"],
+    ]);
+    for (const wrong of [
+      "a@x.com",
+      "a@x.com,b@x.com,c@x.com,d@x.com,not an email",
+      "a@x.com,b@x.com,c@x.com,d@x.com,A@x.com",
+    ]) {
+      expect(() => samplePeople(wrong)).toThrow(/SEED_EMAILS needs 5/);
+    }
+  });
+
   it("is added once, with every role", async () => {
     expect(await seed(test.db, "sample password")).toBe(true);
     expect(await seed(test.db, "sample password")).toBe(false);

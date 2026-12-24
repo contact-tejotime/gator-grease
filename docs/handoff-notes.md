@@ -31,8 +31,7 @@ Done:
 - All 29 screens as pages, at the routes they will keep. Six of them
   (Office 4a and 5a, Technician 1a, 2a and 4a, Customer B1) and changes on
   14 others come from what the client explained out loud in the recording.
-  `requirements.md` lists
-  them under “What the client said out loud”.
+  `requirements.md` lists them under “What the client said out loud”.
 - Taking and adding photos works in the browser up to the upload: the
   camera opens, chosen photos show, and they can be retaken or deleted.
 - The office layout (sidebar, top bar), the phone layout and the customer

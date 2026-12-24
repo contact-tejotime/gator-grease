@@ -16,7 +16,7 @@ const wrongLogin = () =>
   new ApiError(401, "wrong_login", "The email or the password is not right.");
 
 export function siteUrl({ config }: AppContext, site: Site): string {
-  return site === "admin" ? config.adminUrl : config.usersideUrl;
+  return site === "admin" ? config.adminUrl : config.userUrl;
 }
 
 /** Checks a password and starts a session. Returns the cookie token. */

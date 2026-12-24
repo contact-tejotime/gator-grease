@@ -19,7 +19,7 @@ let owner: TestUser;
 let technician: TestUser;
 
 const admin = test.guest("admin");
-const phone = test.guest("userside");
+const phone = test.guest("user");
 
 /** Asks for a reset link and takes the token out of the email. */
 async function requestReset(user: TestUser, site = admin): Promise<string> {
@@ -192,9 +192,7 @@ describe("sessions", () => {
       password: PASSWORD,
     });
     const token = cookieOf(answer)?.split("=")[1] ?? "";
-    await test
-      .guest("userside", `gg_userside=${token}`)("get", "/auth/me")
-      .expect(401);
+    await test.guest("user", `gg_user=${token}`)("get", "/auth/me").expect(401);
   });
 
   it("stays alive while used and runs out after 30 days without use", async () => {

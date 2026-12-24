@@ -1,7 +1,7 @@
 import type { Role } from "./user";
 
 /** What makes this app the technician and customer site. */
-export const SITE = "userside";
+export const SITE = "user";
 
 /** Set by the API on log in. The browser sends it back on every request. */
 export const SESSION_COOKIE = `gg_${SITE}`;

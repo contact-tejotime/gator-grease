@@ -1,6 +1,7 @@
 import { eq } from "drizzle-orm";
 import { hashPassword, hashToken, newToken } from "../lib/crypto.ts";
 import type { Role } from "../lib/roles.ts";
+import { emailAddress } from "../http/validation.ts";
 import { createDatabase, type Database } from "./client.ts";
 import {
   authTokens,
@@ -67,8 +68,36 @@ export const SAMPLE_PEOPLE: SamplePerson[] = [
   },
 ];
 
+/**
+ * The sample people, with real addresses from SEED_EMAILS when it is set, so
+ * emails can be tried out. The order is the order of the list above.
+ */
+export function samplePeople(seedEmails = ""): SamplePerson[] {
+  if (!seedEmails.trim()) return SAMPLE_PEOPLE;
+  const emails = seedEmails
+    .split(",")
+    .map((email) => emailAddress.safeParse(email).data);
+  if (
+    emails.length !== SAMPLE_PEOPLE.length ||
+    emails.includes(undefined) ||
+    new Set(emails).size !== emails.length
+  ) {
+    throw new Error(
+      `SEED_EMAILS needs ${SAMPLE_PEOPLE.length} different email addresses with commas between them, or nothing.`,
+    );
+  }
+  return SAMPLE_PEOPLE.map((person, index) => ({
+    ...person,
+    email: emails[index] ?? person.email,
+  }));
+}
+
 /** Adds the sample company once. Running it again changes nothing. */
-export async function seed(db: Database, password: string): Promise<boolean> {
+export async function seed(
+  db: Database,
+  password: string,
+  people = SAMPLE_PEOPLE,
+): Promise<boolean> {
   const passwordHash = await hashPassword(password);
 
   return db.transaction(async (tx) => {
@@ -95,8 +124,7 @@ export async function seed(db: Database, password: string): Promise<boolean> {
     if (!company) throw new Error("The sample company was not saved.");
 
     const start = Date.now();
-    const list = SAMPLE_PEOPLE.entries();
-    for (const [index, { roles, invited, ...person }] of list) {
+    for (const [index, { roles, invited, ...person }] of people.entries()) {
       const [user] = await tx
         .insert(users)
         .values({
@@ -143,7 +171,7 @@ export async function seed(db: Database, password: string): Promise<boolean> {
 }
 
 if (import.meta.main) {
-  const { DATABASE_URL, SEED_PASSWORD, NODE_ENV } = process.env;
+  const { DATABASE_URL, SEED_PASSWORD, SEED_EMAILS, NODE_ENV } = process.env;
   if (NODE_ENV === "production") {
     throw new Error(
       "Sample data is for development. It is never added in production.",
@@ -153,14 +181,14 @@ if (import.meta.main) {
   if (!SEED_PASSWORD || SEED_PASSWORD.length < 10) {
     throw new Error("Set SEED_PASSWORD in .env to at least 10 characters.");
   }
+  const people = samplePeople(SEED_EMAILS);
   const { db, pool } = createDatabase(DATABASE_URL, 2);
   try {
-    const added = await seed(db, SEED_PASSWORD);
+    const added = await seed(db, SEED_PASSWORD, people);
     console.log(
       added
-        ? `Sample data added. Logins: ${SAMPLE_PEOPLE.filter(
-            (person) => !person.invited,
-          )
+        ? `Sample data added. Logins: ${people
+            .filter((person) => !person.invited)
             .map((person) => person.email)
             .join(", ")}`
         : "Sample data is already there. Nothing changed.",

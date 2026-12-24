@@ -6,12 +6,12 @@ export const STAFF_ROLES = ["owner", "office", "technician"] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 /** The two web sites. Each one only uses the roles that belong on it. */
-export const SITES = ["admin", "userside"] as const;
+export const SITES = ["admin", "user"] as const;
 export type Site = (typeof SITES)[number];
 
 const SITE_ROLES: Record<Site, readonly Role[]> = {
   admin: ["owner", "office"],
-  userside: ["technician", "customer"],
+  user: ["technician", "customer"],
 };
 
 /** The roles a person can use on this site. */
@@ -21,7 +21,7 @@ export function rolesOnSite(roles: readonly Role[], site: Site): Role[] {
 
 /** Where to send someone who used the wrong site, or who gets an invite. */
 export function homeSite(roles: readonly Role[]): Site {
-  return rolesOnSite(roles, "admin").length > 0 ? "admin" : "userside";
+  return rolesOnSite(roles, "admin").length > 0 ? "admin" : "user";
 }
 
 /** Same order everywhere, so "office and technician" never flips. */

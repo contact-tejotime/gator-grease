@@ -65,7 +65,7 @@ describe("invite", () => {
     expect(test.outbox.texts.at(-1)?.to).toBe("+12395550104");
     expect(test.outbox.texts.at(-1)?.text).toContain(inviteUrl);
 
-    const phone = test.guest("userside");
+    const phone = test.guest("user");
     const accepted = await phone("post", "/auth/accept-invite", {
       token: tokenOf(inviteUrl),
       password: PASSWORD,
@@ -136,7 +136,7 @@ describe("invite", () => {
     const again = await call("post", `/staff/${member.id}/resend-invite`);
     expect(again.status).toBe(200);
     const check = (url: string) =>
-      test.guest("userside")("post", "/auth/check-link", {
+      test.guest("user")("post", "/auth/check-link", {
         token: tokenOf(url),
         purpose: "invite",
       });
@@ -166,7 +166,7 @@ describe("without email and text keys", () => {
     const { member, inviteUrl } = answer.body as InviteAnswer;
     expect(member.invite?.state).toBe("not_sent");
     await quiet
-      .guest("userside")("post", "/auth/accept-invite", {
+      .guest("user")("post", "/auth/accept-invite", {
         token: tokenOf(inviteUrl),
         password: PASSWORD,
       })
@@ -256,7 +256,7 @@ describe("revoke and restore", () => {
   it("ends every login at once and can be undone", async () => {
     const user = await test.createUser(companyId, ["office", "technician"]);
     const office = await test.as(user, "admin");
-    const phone = await test.as(user, "userside");
+    const phone = await test.as(user, "user");
 
     const revoked = await call("post", `/staff/${user.id}/revoke`);
     expect(revoked.body).toMatchObject({ member: { status: "revoked" } });
@@ -281,7 +281,7 @@ describe("revoke and restore", () => {
     const { member, inviteUrl } = await invite();
     await call("post", `/staff/${member.id}/revoke`).expect(200);
     const accept = (url: string) =>
-      test.guest("userside")("post", "/auth/accept-invite", {
+      test.guest("user")("post", "/auth/accept-invite", {
         token: tokenOf(url),
         password: PASSWORD,
       });
@@ -305,7 +305,7 @@ describe("password link from the owner", () => {
     expect(hours).toBe(24);
     expect(resetUrl).toContain("http://users.test/reset-password/");
     await test
-      .guest("userside")("post", "/auth/reset-password", {
+      .guest("user")("post", "/auth/reset-password", {
         token: tokenOf(resetUrl),
         password: "chosen with the owner",
       })

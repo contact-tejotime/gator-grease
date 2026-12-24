@@ -27,7 +27,7 @@ export default defineConfig({
       DATABASE_URL: databaseUrl,
       APP_SECRET: "test-secret-test-secret-test-secret",
       ADMIN_URL: "http://admin.test",
-      USERSIDE_URL: "http://users.test",
+      USER_URL: "http://users.test",
       UPLOAD_DIR: "./uploads/test",
       SMTP_HOST: "",
       TWILIO_ACCOUNT_SID: "",

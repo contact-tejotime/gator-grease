@@ -126,8 +126,8 @@ export const userRoles = pgTable(
   ],
 );
 
-/** admin: the office panel. userside: technicians and customers. */
-export const site = pgEnum("site", ["admin", "userside"]);
+/** admin: the office panel. user: technicians and customers. */
+export const site = pgEnum("site", ["admin", "user"]);
 
 export const sessions = pgTable(
   "sessions",

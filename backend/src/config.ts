@@ -27,7 +27,7 @@ const environment = z
       .regex(/^postgres(ql)?:\/\//, "must start with postgresql://"),
     APP_SECRET: z.string().min(32, "must be at least 32 characters"),
     ADMIN_URL: url,
-    USERSIDE_URL: url,
+    USER_URL: url,
     TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
     SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
     UPLOAD_DIR: z.string().trim().min(1),
@@ -64,7 +64,7 @@ export type Config = {
   databaseUrl: string;
   appSecret: string;
   adminUrl: string;
-  usersideUrl: string;
+  userUrl: string;
   trustProxy: number;
   sessionDays: number;
   uploadDir: string;
@@ -97,7 +97,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     databaseUrl: env.DATABASE_URL,
     appSecret: env.APP_SECRET,
     adminUrl: env.ADMIN_URL,
-    usersideUrl: env.USERSIDE_URL,
+    userUrl: env.USER_URL,
     trustProxy: env.TRUST_PROXY,
     sessionDays: env.SESSION_DAYS,
     uploadDir: env.UPLOAD_DIR,

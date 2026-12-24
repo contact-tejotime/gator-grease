@@ -17,7 +17,7 @@ Object.assign(process.env, {
   PORT: "4100",
   LOG_LEVEL: "warn",
   ADMIN_URL: "http://localhost:3100",
-  USERSIDE_URL: "http://localhost:3101",
+  USER_URL: "http://localhost:3101",
   UPLOAD_DIR: "./uploads/e2e",
   SMTP_HOST: "",
   TWILIO_ACCOUNT_SID: "",

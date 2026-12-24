@@ -45,6 +45,6 @@ export default defineConfig({
       timeout: 60_000,
     },
     app("admin-panel", 3100),
-    app("frontend-userside", 3101),
+    app("frontend-user", 3101),
   ],
 });

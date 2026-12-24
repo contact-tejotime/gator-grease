@@ -29,7 +29,7 @@ const guarded = routes.flatMap((item) =>
 
 describe.each(guarded)("$method $path", ({ method, path, roles }) => {
   it("refuses a visitor without a login", async () => {
-    for (const site of ["admin", "userside", null] as const) {
+    for (const site of ["admin", "user", null] as const) {
       const answer = await test.guest(site)(method, sampleUrl(path));
       expect(answer.status).toBe(401);
     }
@@ -118,7 +118,7 @@ describe("two sites", () => {
     ]);
     expect(homeSite(both.roles)).toBe("admin");
 
-    const phone = await test.as(both, "userside");
+    const phone = await test.as(both, "user");
     expect((await phone("get", "/auth/me")).body).toMatchObject({
       roles: ["technician"],
     });

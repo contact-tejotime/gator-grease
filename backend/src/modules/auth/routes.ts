@@ -26,7 +26,7 @@ const linkToken = z.string().min(20).max(100);
 
 function requireSite(site: Site | null): Site {
   if (!site) {
-    throw badRequest("The x-gg-site header must be admin or userside.");
+    throw badRequest("The x-gg-site header must be admin or user.");
   }
   return site;
 }
