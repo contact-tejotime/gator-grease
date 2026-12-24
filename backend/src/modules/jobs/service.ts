@@ -1,12 +1,21 @@
 import { and, asc, eq } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
 import type { Executor, Transaction } from "../../db/client.ts";
-import { customers, jobLines, jobs, quotes } from "../../db/schema/index.ts";
+import {
+  customers,
+  handBacks,
+  jobLines,
+  jobs,
+  queues,
+  quotes,
+  users,
+} from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
 import { badRequest, conflict, notFound } from "../../lib/errors.ts";
 import { takeNumber } from "../../lib/counters.ts";
 import { moneyLabel } from "../../lib/money.ts";
-import { loadCompany } from "../company/company.ts";
+import { loadCompany, todayOf } from "../company/company.ts";
+import { summarizeContracts } from "../contracts/summary.ts";
 import {
   requireCustomer,
   requireLocation,
@@ -26,6 +35,7 @@ import {
   listTemplates,
   requireTemplate,
 } from "../pricing/service.ts";
+import { bookingOfJob } from "../scheduling/common.ts";
 import { readDiary, SYSTEM, writeDiary, type Author } from "./diary.ts";
 import { stageOf } from "./stage.ts";
 import { categoryLabel, type Frequency } from "./words.ts";
@@ -135,13 +145,38 @@ export async function quoteOf(executor: Executor, jobId: string) {
 
 /** Everything the job card shows. */
 export async function readJob(
-  { db }: { db: Executor },
+  { db, now = () => new Date() }: { db: Executor; now?: () => Date },
   companyId: string,
   id: string,
 ) {
   const job = await requireJob(db, companyId, id);
   // One after the other: inside a transaction there is one connection.
   const company = await loadCompany(db, companyId);
+  const booking = await bookingOfJob(db, company, id);
+  const [contract] = job.contractId
+    ? await summarizeContracts(db, companyId, todayOf({ now }, company), {
+        id: job.contractId,
+      })
+    : [];
+  const [handBack] =
+    booking?.status === "handed_back"
+      ? await db
+          .select({
+            reason: handBacks.reason,
+            note: handBacks.note,
+            at: handBacks.createdAt,
+            technician: users.name,
+          })
+          .from(handBacks)
+          .innerJoin(users, eq(users.id, handBacks.technicianId))
+          .where(eq(handBacks.bookingId, booking.id))
+      : [];
+  const [queue] = job.queueId
+    ? await db
+        .select({ id: queues.id, name: queues.name })
+        .from(queues)
+        .where(eq(queues.id, job.queueId))
+    : [];
   const customer = await requireCustomer(db, companyId, job.customerId);
   const location = await requireLocation(db, companyId, job.locationId);
   const traps = await trapsOf(db, [job.locationId]);
@@ -154,11 +189,15 @@ export async function readJob(
     job,
     stage: stageOf({
       status: job.status,
-      booked: false,
+      booked: booking !== null && booking.status !== "handed_back",
       invoiceSent: false,
       paid: false,
       reportSent: false,
     }),
+    booking,
+    handBack: handBack ?? null,
+    contract: contract ?? null,
+    queue: queue ?? null,
     customer,
     location: { ...location, traps },
     template: {

@@ -22,6 +22,14 @@ export type JobRow = {
   totalCents: number;
   quoteSentAt: string | null;
   quoteAcceptedAt: string | null;
+  /** The live booking, when the job is on the board. */
+  startsAt: string | null;
+  bookingStatus: string | null;
+  technicianId: string | null;
+  technician: string | null;
+  contractId: string | null;
+  queue: string | null;
+  holdUntil: string | null;
 };
 
 /**
@@ -37,11 +45,22 @@ export const jobFacts = (companyId: string): SQL => sql`
     (money.subtotal + greatest(0, round(money.subtotal
       * j.tax_rate_basis_points / 10000.0)))::int as "totalCents",
     q.sent_at as "quoteSentAt", q.accepted_at as "quoteAcceptedAt",
-    coalesce(j.closed_at, j.created_at) as "sortDate"
+    bk.starts_at as "startsAt", bk.status::text as "bookingStatus",
+    bk.technician_id as "technicianId", bk.technician,
+    j.contract_id as "contractId", qu.name as queue, j.hold_until as "holdUntil",
+    coalesce(bk.starts_at, j.closed_at, j.created_at) as "sortDate"
   from jobs j
   join customers c on c.id = j.customer_id
   join locations l on l.id = j.location_id
   left join quotes q on q.job_id = j.id
+  left join queues qu on qu.id = j.queue_id
+  left join lateral (
+    select b.starts_at, b.status, b.technician_id, u.name as technician
+    from bookings b join users u on u.id = b.technician_id
+    where b.job_id = j.id
+      and b.status in ('scheduled', 'on_my_way', 'on_site', 'handed_back')
+    limit 1
+  ) bk on true
   cross join lateral (
     select coalesce(sum(quantity * unit_price_cents), 0) as subtotal
     from job_lines where job_id = j.id
@@ -52,7 +71,10 @@ const VIEW_RULES = {
   all: sql`true`,
   drafts: sql`f.status = 'draft'`,
   quotes: sql`f.status = 'quote'`,
-  to_schedule: sql`f.status = 'work_order'`,
+  to_schedule: sql`f.status = 'work_order'
+    and (f."bookingStatus" is null or f."bookingStatus" = 'handed_back')`,
+  scheduled: sql`f.status = 'work_order'
+    and f."bookingStatus" in ('scheduled', 'on_my_way', 'on_site')`,
   in_progress: sql`f.status = 'in_progress'`,
   completed: sql`f.status = 'completed'`,
   failed: sql`f.status in ('unsuccessful', 'cancelled')`,
@@ -68,6 +90,7 @@ export type JobFilter = {
   period: (typeof PERIODS)[number];
   county: string | null;
   customerId: string | null;
+  technicianId: string | null;
   q: string | null;
 };
 
@@ -92,6 +115,9 @@ async function filterRule(
   if (filter.county) rules.push(sql`f.county = ${filter.county}`);
   if (filter.customerId) {
     rules.push(sql`f."customerId" = ${filter.customerId}`);
+  }
+  if (filter.technicianId) {
+    rules.push(sql`f."technicianId" = ${filter.technicianId}`);
   }
   if (filter.q && /^\d+$/.test(filter.q)) {
     rules.push(sql`f.number::text = ${filter.q}`);

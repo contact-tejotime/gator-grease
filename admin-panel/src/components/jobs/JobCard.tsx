@@ -9,7 +9,6 @@ import {
   type Tone,
 } from "@/components/ui";
 import { addressLine } from "@/lib/customers";
-import { dateTime } from "@/lib/format";
 import {
   CATEGORIES,
   frequencyLabel,
@@ -23,6 +22,9 @@ import {
 } from "@/lib/jobs";
 import { routes } from "@/lib/routes";
 import { initials, phoneLabel } from "@/lib/user";
+import { date, dateTime as when } from "@/lib/format";
+import { HAND_BACK_REASONS } from "@/lib/scheduling";
+import { BookingActions } from "./BookingActions";
 import { Diary, DiaryNote } from "./Diary";
 import { JobActions, NextStepAction } from "./JobActions";
 import { JobBilling } from "./JobBilling";
@@ -52,8 +54,39 @@ const STEP_LABELS: Record<Exclude<Stage, "created">, string> = {
 };
 
 /** What the office should do now, in one line with the reason under it. */
-function nextStep({ job, quote, customer }: JobRecord, timeZone: string) {
+function nextStep(record: JobRecord, timeZone: string) {
+  const { job, quote, customer, booking, handBack, queue } = record;
   const who = customer.billingName ?? customer.name;
+  const dateTime = when;
+  const live =
+    booking &&
+    (booking.status === "scheduled" ||
+      booking.status === "on_my_way" ||
+      booking.status === "on_site");
+  if (job.status === "work_order" && handBack && !live) {
+    return {
+      title: `${handBack.technician} handed this job back.`,
+      detail: `${HAND_BACK_REASONS[handBack.reason]}${handBack.note ? `: “${handBack.note}”` : ""}. Told ${dateTime(handBack.at, timeZone)}. It needs another time or another technician.`,
+    };
+  }
+  if (job.status === "work_order" && live) {
+    return {
+      title: `Booked for ${dateTime(booking.startsAt, timeZone)} with ${booking.technician}.`,
+      detail: `${booking.truck ? `${booking.truck}. ` : ""}${
+        booking.status === "on_my_way"
+          ? `On the way, arrives about ${booking.arrivesAt ? dateTime(booking.arrivesAt, timeZone).split(", ")[1] : "soon"}.`
+          : "The customer gets a reminder the day before."
+      }`,
+    };
+  }
+  if (job.status === "work_order" && queue) {
+    return {
+      title: `In the queue "${queue.name}".`,
+      detail: job.holdUntil
+        ? `Held until ${date(job.holdUntil)}. Then it shows under To schedule again.`
+        : "It waits under To schedule on the dispatch board.",
+    };
+  }
   switch (job.status) {
     case "quote":
       return {
@@ -71,7 +104,9 @@ function nextStep({ job, quote, customer }: JobRecord, timeZone: string) {
       };
     case "in_progress":
       return {
-        title: "The technician is on site.",
+        title: booking
+          ? `${booking.technician} is on site${booking.startedAt ? ` since ${dateTime(booking.startedAt, timeZone).split(", ")[1]}` : ""}.`
+          : "The technician is on site.",
         detail:
           "The invoice goes to the customer by itself when the job is completed.",
       };
@@ -105,6 +140,15 @@ export function JobCard({ record, prices, timeZone, tab }: JobCardProps) {
             Job {job.number},{" "}
             <Link href={routes.customer(customer.id)}>{customer.name}</Link>.{" "}
             {addressLine(location)}. {frequencyLabel(job.frequency)}.
+            {record.contract && (
+              <>
+                {" "}
+                <Link href={routes.contract(record.contract.id)}>
+                  Contract, {record.contract.frequencyLabel.toLowerCase()}
+                </Link>
+                .
+              </>
+            )}
           </>
         }
       >
@@ -118,6 +162,7 @@ export function JobCard({ record, prices, timeZone, tab }: JobCardProps) {
             <span className="muted">{next.detail}</span>
           </div>
           <NextStepAction record={record} />
+          <BookingActions record={record} />
         </div>
       ) : (
         job.closedReason && (

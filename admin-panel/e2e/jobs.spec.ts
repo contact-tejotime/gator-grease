@@ -67,7 +67,9 @@ test("a draft for a new customer saves itself and becomes a quote", async ({
   await button(page, "Every month").click();
   await button(page, "Emergency").click();
   await expect(box(page, "Price in dollars, line 2")).toHaveValue("100");
-  await expect(page.getByText("$320.00").first()).toBeVisible();
+  await expect(
+    page.getByRole("row", { name: /Total each visit/ }),
+  ).toContainText("$320.00");
   await button(page, "Standard").click();
   await expect(box(page, "Price in dollars, line 2")).toHaveCount(0);
 
@@ -135,6 +137,10 @@ test("the job card: price, note, document, message and cancel", async ({
   await expect(page.getByText("Not sent, switched off").first()).toBeVisible();
 
   await page.getByRole("link", { name: /^Diary/ }).click();
+  // The overview has a note box too: wait until it has left the screen.
+  await expect(
+    page.getByRole("heading", { name: "What this job must produce" }),
+  ).toBeHidden();
   await box(page, "Add a note").fill("Ask for Sam at the back door.");
   await button(page, "Add note").click();
   await expect(page.getByText("Ask for Sam at the back door.")).toBeVisible();
@@ -188,6 +194,8 @@ test("the owner changes prices, templates and company settings", async ({
   await expect(page.getByText(template)).toHaveCount(0);
 
   await page.goto("/settings?tab=company");
+  // The sample company has placeholders where the client's details go.
+  await box(page, "Email").fill("office@gatorgrease.example");
   await box(page, "Hauler license number").fill("GW-1001");
   await button(page, "Save").first().click();
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();

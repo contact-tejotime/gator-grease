@@ -1,5 +1,7 @@
 import { and, asc, count, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
+import { loadCompany, todayOf } from "../company/company.ts";
+import { summarizeContracts } from "../contracts/summary.ts";
 import type { Executor, Transaction } from "../../db/client.ts";
 import { customers, locations, traps } from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
@@ -91,11 +93,16 @@ export const totalCapacity = (list: Pick<Trap, "capacityGallons">[]) =>
 /* ---------- Customers ---------- */
 
 export async function readCustomer(
-  { db }: AppContext,
+  context: AppContext,
   companyId: string,
   id: string,
 ) {
+  const { db } = context;
   const customer = await requireCustomer(db, companyId, id);
+  const company = await loadCompany(db, companyId);
+  const contracts = (
+    await summarizeContracts(db, companyId, todayOf(context, company))
+  ).filter((deal) => deal.customerId === id);
   const places = await db
     .select()
     .from(locations)
@@ -110,7 +117,12 @@ export async function readCustomer(
     locations: places.map((place) => ({
       ...place,
       traps: allTraps.filter((trap) => trap.locationId === place.id),
+      contract:
+        contracts.find(
+          (deal) => deal.locationId === place.id && deal.status !== "ended",
+        ) ?? null,
     })),
+    contracts,
   };
 }
 

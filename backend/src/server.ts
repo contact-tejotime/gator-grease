@@ -7,6 +7,8 @@ import { createLogger } from "./lib/logger.ts";
 import { createMessenger } from "./messages/messenger.ts";
 import { createTransports } from "./messages/transports.ts";
 import { removeExpiredLogins } from "./modules/auth/sessions.ts";
+import { planContractVisits } from "./modules/contracts/service.ts";
+import { sendVisitReminders } from "./modules/scheduling/reminders.ts";
 import { createPgBossQueue } from "./queue/queue.ts";
 import { createLocalStorage } from "./storage/local.ts";
 
@@ -43,6 +45,14 @@ await queue.start({
   "deliver-message": ({ messageId }, { lastTry }) =>
     messenger.deliver(messageId, lastTry),
   "clean-up": () => removeExpiredLogins(context),
+  "contract-visits": async () => {
+    const made = await planContractVisits(context);
+    if (made > 0) logger.info({ made }, "contract visits planned");
+  },
+  "visit-reminders": async () => {
+    const sent = await sendVisitReminders(context);
+    if (sent > 0) logger.info({ sent }, "visit reminders sent");
+  },
 });
 const server = app.listen(config.port, () => {
   logger.info(

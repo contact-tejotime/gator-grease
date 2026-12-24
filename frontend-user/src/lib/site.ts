@@ -14,6 +14,8 @@ export const PUBLIC_PATHS = [
   "/invite",
   // Private links: the secret in the address is the key.
   "/quote",
+  "/track",
+  "/times",
 ];
 
 /** The first page after log in. */

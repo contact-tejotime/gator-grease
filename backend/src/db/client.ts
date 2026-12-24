@@ -34,3 +34,17 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
     cause.constraint === constraint
   );
 }
+
+/** True when a query failed on this exclusion constraint: two bookings at once. */
+export function isExclusionViolation(
+  error: unknown,
+  constraint: string,
+): boolean {
+  const cause =
+    error instanceof Error && error.cause !== undefined ? error.cause : error;
+  return (
+    cause instanceof pg.DatabaseError &&
+    cause.code === "23P01" &&
+    cause.constraint === constraint
+  );
+}

@@ -7,6 +7,17 @@ import type { Logger } from "../lib/logger.ts";
 export type JobData = {
   "deliver-message": { messageId: string };
   "clean-up": Record<string, never>;
+  /** Daily: the work orders and bookings of the contracts. */
+  "contract-visits": Record<string, never>;
+  /** Hourly: reminders for tomorrow's visits, at 9 where the company is. */
+  "visit-reminders": Record<string, never>;
+};
+
+/** When the timed jobs run, in UTC. */
+const SCHEDULES: Partial<Record<JobName, string>> = {
+  "clean-up": "0 8 * * *",
+  "contract-visits": "0 6 * * *",
+  "visit-reminders": "0 * * * *",
 };
 export type JobName = keyof JobData;
 
@@ -65,7 +76,9 @@ export function createPgBossQueue(databaseUrl: string, logger: Logger) {
           },
         );
       }
-      await boss.schedule("clean-up", "0 8 * * *", {});
+      for (const [name, cron] of Object.entries(SCHEDULES)) {
+        await boss.schedule(name, cron, {});
+      }
     },
 
     async stop(): Promise<void> {

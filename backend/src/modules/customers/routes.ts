@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { frequency } from "../../db/schema/index.ts";
 import { access, route } from "../../http/route.ts";
 import { PHOTO } from "../../http/upload.ts";
 import {
@@ -105,16 +106,11 @@ const trapFields = z.strictObject({
 
 /** Everything but the listed fields may be left out of a new record. */
 const newCustomer = customerFields.partial().required({ name: true });
+const newTrap = trapFields.partial({ capacityEstimated: true, position: true });
 const newLocation = locationFields
   .partial()
   .required({ name: true, address: true, city: true, county: true })
-  .extend({
-    traps: z
-      .array(trapFields.partial({ position: true }))
-      .max(8)
-      .default([]),
-  });
-const newTrap = trapFields.partial({ capacityEstimated: true, position: true });
+  .extend({ traps: z.array(newTrap).max(8).default([]) });
 
 const authorityFields = z.strictObject({
   kind: z.enum(["county", "city"]),
@@ -133,6 +129,7 @@ export const customerRoutes = [
     query: z.object({
       view: z.enum(CUSTOMER_VIEWS).default("all"),
       county: optionalText().default(null),
+      frequency: z.enum(frequency.enumValues).nullable().default(null),
       q: optionalText().default(null),
       sort: z.enum(CUSTOMER_SORTS).default("name"),
       page: pageNumber,

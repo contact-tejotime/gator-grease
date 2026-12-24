@@ -59,6 +59,9 @@ async function CustomerContent({ params, searchParams }: Props) {
         <Button variant="secondary" href={routes.newLocation(id)}>
           Add location
         </Button>
+        <Button variant="secondary" href={`${routes.contracts}?customer=${id}`}>
+          Contracts
+        </Button>
         <Button href={routes.newJobFor(id)}>New job</Button>
       </PageHead>
       {customer.archivedAt && (
@@ -158,6 +161,7 @@ function Overview({ customer, locations }: CustomerRecord) {
               <tr>
                 <th scope="col">Location</th>
                 <th scope="col">Traps</th>
+                <th scope="col">Contract</th>
                 <th scope="col">Onsite contact</th>
               </tr>
             </thead>
@@ -169,6 +173,19 @@ function Overview({ customer, locations }: CustomerRecord) {
                     <span className="subline">{addressLine(place)}</span>
                   </td>
                   <td data-label="Traps">{trapsLabel(place.traps)}</td>
+                  <td data-label="Contract">
+                    {place.contract ? (
+                      <Link href={routes.contract(place.contract.id)}>
+                        {place.contract.frequencyLabel}
+                        {place.contract.status === "not_signed" &&
+                          ", not signed"}
+                      </Link>
+                    ) : (
+                      <Link href={routes.newContractFor(place.id)}>
+                        Make one
+                      </Link>
+                    )}
+                  </td>
                   <td data-label="Contact">
                     <span>
                       {place.contactName ?? "Not set"}

@@ -16,7 +16,7 @@ import {
   Tabs,
 } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api";
-import { date, localDay, money } from "@/lib/format";
+import { date, dateTime, localDay, money } from "@/lib/format";
 import {
   CATEGORIES,
   JOB_STATUS,
@@ -25,6 +25,7 @@ import {
 } from "@/lib/jobs";
 import { one, pick, withQuery } from "@/lib/query";
 import { routes } from "@/lib/routes";
+import type { StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Jobs" };
 
@@ -39,6 +40,11 @@ type Row = {
   location: string;
   city: string;
   totalCents: number;
+  startsAt: string | null;
+  bookingStatus: string | null;
+  technician: string | null;
+  queue: string | null;
+  holdUntil: string | null;
 };
 type List = {
   jobs: Row[];
@@ -54,11 +60,12 @@ const VIEWS = {
   drafts: "Drafts",
   quotes: "Quotes",
   to_schedule: "To schedule",
+  scheduled: "Scheduled",
   in_progress: "In progress",
   completed: "Completed",
   failed: "Failed",
 } as const;
-const FILTERS = ["view", "period", "county", "customer"] as const;
+const FILTERS = ["view", "period", "county", "customer", "technician"] as const;
 
 /** Office 2. Jobs list. */
 export default function JobsPage(props: PageProps<"/jobs">) {
@@ -71,11 +78,15 @@ export default function JobsPage(props: PageProps<"/jobs">) {
 
 async function Jobs({ searchParams }: PageProps<"/jobs">) {
   const search = await searchParams;
-  const [user, list, { views }] = await Promise.all([
+  const [user, list, { views }, { staff }] = await Promise.all([
     getCurrentUser(),
     apiGet<List>(`/jobs${pick(search, [...FILTERS, "page"])}`),
     apiGet<{ views: SavedView[] }>("/saved-views?page=jobs"),
+    apiGet<{ staff: StaffMember[] }>("/staff"),
   ]);
+  const technicians = staff.filter((person) =>
+    person.roles.includes("technician"),
+  );
   const view = one(search.view) ?? "all";
   const { timeZone } = user.company;
   const customer = one(search.customer);
@@ -130,6 +141,17 @@ async function Jobs({ searchParams }: PageProps<"/jobs">) {
             ...list.counties.map((name): [string, string] => [name, name]),
           ]}
         />
+        <Filter
+          name="technician"
+          label="Technician"
+          options={[
+            ["", "any"],
+            ...technicians.map((person): [string, string] => [
+              person.id,
+              person.name,
+            ]),
+          ]}
+        />
         {customer && (
           <Chip href={withQuery(routes.jobs, search, { customer: null })}>
             One customer: show all
@@ -149,7 +171,7 @@ async function Jobs({ searchParams }: PageProps<"/jobs">) {
                 <th scope="col">Job</th>
                 <th scope="col">Customer</th>
                 <th scope="col">Status</th>
-                <th scope="col">Created</th>
+                <th scope="col">When</th>
                 <th className="num" scope="col">
                   Total
                 </th>
@@ -184,8 +206,24 @@ async function Jobs({ searchParams }: PageProps<"/jobs">) {
                       )}
                     </span>
                   </td>
-                  <td data-label="Created">
-                    {date(localDay(job.createdAt, timeZone))}
+                  <td data-label="When">
+                    {job.startsAt ? (
+                      <>
+                        {dateTime(job.startsAt, timeZone)}
+                        <span className="subline">{job.technician}</span>
+                      </>
+                    ) : (
+                      <>
+                        {date(localDay(job.createdAt, timeZone))}
+                        {job.queue && (
+                          <span className="subline">
+                            {job.queue}
+                            {job.holdUntil &&
+                              ` until ${date(job.holdUntil, { year: undefined })}`}
+                          </span>
+                        )}
+                      </>
+                    )}
                   </td>
                   <td className="num" data-label="Total">
                     {money(job.totalCents)}

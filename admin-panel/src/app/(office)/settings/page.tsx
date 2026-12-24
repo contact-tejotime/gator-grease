@@ -9,13 +9,16 @@ import {
   type CompanyDetails,
 } from "@/components/settings/CompanySettings";
 import { PriceSettings } from "@/components/settings/PriceSettings";
+import { SchedulingSettings } from "@/components/settings/SchedulingSettings";
 import { StaffSettings } from "@/components/settings/StaffSettings";
 import { TemplateSettings } from "@/components/settings/TemplateSettings";
+import { TruckSettings } from "@/components/settings/TruckSettings";
 import { PageHead, PageSkeleton, Tab, Tabs } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api";
 import type { JobTemplate, PriceItem } from "@/lib/jobs";
 import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
+import type { ClosedDay, Queue, Truck } from "@/lib/scheduling";
 import type { StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -24,6 +27,8 @@ const TABS = {
   staff: "Staff",
   prices: "Price list",
   templates: "Job templates",
+  trucks: "Trucks",
+  scheduling: "Scheduling",
   manifests: "Manifests",
   company: "Company",
 } as const;
@@ -63,6 +68,8 @@ async function Settings({ searchParams }: PageProps<"/settings">) {
       {tab === "staff" && <Staff isOwner={isOwner} ownId={user.id} />}
       {tab === "prices" && <Prices isOwner={isOwner} />}
       {tab === "templates" && <Templates isOwner={isOwner} />}
+      {tab === "trucks" && <Trucks isOwner={isOwner} />}
+      {tab === "scheduling" && <Scheduling isOwner={isOwner} />}
       {tab === "manifests" && <Manifests />}
       {tab === "company" && <CompanyTab isOwner={isOwner} />}
     </>
@@ -92,6 +99,33 @@ async function Templates({ isOwner }: { isOwner: boolean }) {
 async function CompanyTab({ isOwner }: { isOwner: boolean }) {
   const company = await apiGet<CompanyDetails>("/company");
   return <CompanySettings company={company} canEdit={isOwner} />;
+}
+
+async function Trucks({ isOwner }: { isOwner: boolean }) {
+  const [{ trucks }, { staff }] = await Promise.all([
+    apiGet<{ trucks: Truck[] }>("/trucks"),
+    apiGet<{ staff: StaffMember[] }>("/staff"),
+  ]);
+  return (
+    <TruckSettings
+      trucks={trucks}
+      technicians={staff.filter(
+        (person) =>
+          person.roles.includes("technician") && person.status !== "revoked",
+      )}
+      canEdit={isOwner}
+    />
+  );
+}
+
+async function Scheduling({ isOwner }: { isOwner: boolean }) {
+  const [{ queues }, { days }] = await Promise.all([
+    apiGet<{ queues: Queue[] }>("/queues"),
+    apiGet<{ days: ClosedDay[] }>("/closed-days"),
+  ]);
+  return (
+    <SchedulingSettings queues={queues} closedDays={days} canEdit={isOwner} />
+  );
 }
 
 async function Manifests() {

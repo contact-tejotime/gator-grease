@@ -22,7 +22,11 @@ export type NavGroup = {
 export const officeNav: NavGroup[] = [
   {
     label: "Work",
-    items: [{ label: "Jobs", href: routes.jobs, icon: "jobs" }],
+    items: [
+      { label: "Jobs", href: routes.jobs, icon: "jobs" },
+      { label: "Dispatch", href: routes.dispatch, icon: "calendar" },
+      { label: "Contracts", href: routes.contracts, icon: "repeat" },
+    ],
   },
   {
     label: "Customers",

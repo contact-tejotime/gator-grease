@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { SiteDetails } from "@/components/customers/SiteDetails";
 import { TrapList } from "@/components/customers/TrapList";
-import { Notice, PageHead, PageSkeleton } from "@/components/ui";
+import { Button, Notice, PageHead, PageSkeleton } from "@/components/ui";
 import { apiGet } from "@/lib/api";
 import { addressLine, type LocationPage } from "@/lib/customers";
 import { routes } from "@/lib/routes";
@@ -33,7 +33,12 @@ async function LocationDetail({ params }: Props) {
           { label: customer.name, href: routes.customer(customer.id) },
         ]}
         detail={addressLine(location)}
-      />
+      >
+        <Button variant="secondary" href={routes.newContractFor(id)}>
+          New recurring job
+        </Button>
+        <Button href={routes.newJobFor(customer.id)}>New job</Button>
+      </PageHead>
       {location.archivedAt && (
         <Notice>This location is archived. New jobs cannot use it.</Notice>
       )}

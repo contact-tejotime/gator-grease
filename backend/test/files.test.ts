@@ -104,15 +104,16 @@ describe("local storage", () => {
     expect(left.filter((name) => name.includes("."))).toEqual([]);
   });
 
-  it.each(["../secret.txt", "/etc/passwd", "C:\\Windows\\win.ini", ""])(
-    "refuses the path %j",
-    async (bad) => {
-      const storage = createLocalStorage(folder);
-      await expect(storage.get(bad)).rejects.toThrow(
-        "outside the upload folder",
-      );
-    },
-  );
+  it.each([
+    "../secret.txt",
+    "/etc/passwd",
+    "",
+    // A Windows drive. On other systems it is only an odd file name.
+    ...(process.platform === "win32" ? ["C:\\Windows\\win.ini"] : []),
+  ])("refuses the path %j", async (bad) => {
+    const storage = createLocalStorage(folder);
+    await expect(storage.get(bad)).rejects.toThrow("outside the upload folder");
+  });
 
   it("refuses an extension that is a path", async () => {
     const storage = createLocalStorage(folder);

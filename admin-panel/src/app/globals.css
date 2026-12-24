@@ -2002,3 +2002,131 @@ textarea.field {
     min-height: 40px;
   }
 }
+
+/* ---------- Dispatch: several days, the month, the map ---------- */
+
+.agenda th,
+.agenda td {
+  vertical-align: top;
+  min-width: 120px;
+}
+
+.agenda th:first-child,
+.agenda td:first-child {
+  min-width: 140px;
+}
+
+.agenda .booking {
+  width: 100%;
+  text-align: left;
+}
+
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.month__name {
+  text-align: center;
+  padding: 4px 0;
+}
+
+.month__day {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 78px;
+  padding: 8px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-sm);
+  color: var(--color-ink);
+  text-decoration: none;
+  font-size: var(--text-sm);
+}
+
+.month__day:hover {
+  border-color: var(--color-border-control);
+  color: var(--color-ink);
+}
+
+.month__day--empty {
+  border: 0;
+}
+
+.month__day.is-today {
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+.month__day.is-closed {
+  background: var(--tone-neutral-bg);
+}
+
+.month__day .pill {
+  align-self: flex-start;
+}
+
+.map {
+  height: 520px;
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid var(--color-divider);
+  background: var(--tone-neutral-bg);
+}
+
+.map-pin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  background: var(--tone-green-fg);
+  color: #fff;
+  font: 700 12px var(--font-sans);
+}
+
+.map-pin span {
+  transform: rotate(45deg);
+}
+
+.map-pin--waiting {
+  background: var(--tone-amber-fg);
+}
+
+.add-booking .check-row {
+  align-items: flex-start;
+}
+
+.add-booking .check-row__mark {
+  margin-top: 2px;
+}
+
+@media (max-width: 799px) {
+  .month__day {
+    min-height: 56px;
+    padding: 4px;
+  }
+
+  .month__day .pill {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+
+  .map {
+    height: 360px;
+  }
+}
+
+.card--chosen {
+  border-color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px var(--color-brand);
+}
+
+.text-red {
+  color: var(--tone-red-fg);
+}

@@ -1,4 +1,5 @@
 import { number, plural } from "./format";
+import type { ContractSummary } from "./jobs";
 
 export type Customer = {
   id: string;
@@ -50,7 +51,11 @@ export type Location = {
 };
 
 export type LocationPage = Location & { customer: Customer };
-export type CustomerRecord = { customer: Customer; locations: Location[] };
+export type CustomerRecord = {
+  customer: Customer;
+  locations: (Location & { contract: ContractSummary | null })[];
+  contracts: ContractSummary[];
+};
 
 export type PortalUser = {
   id: string;

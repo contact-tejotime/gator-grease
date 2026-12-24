@@ -58,7 +58,9 @@ export function useJobDraft(initial: JobRecord) {
     if (last) setRecord(last);
     setErrors({});
     setMessage(null);
-    setState("saved");
+    // Words typed while this request was out are still waiting their turn.
+    const { fields: more, lines: moreLines } = waiting.current;
+    setState(Object.keys(more).length > 0 || moreLines ? "saving" : "saved");
     return true;
   }, [path]);
 
@@ -72,6 +74,9 @@ export function useJobDraft(initial: JobRecord) {
   const later = useCallback(
     (wait: number) => {
       clearTimeout(timer.current);
+      // The page says "Saving" from the first keystroke, not only once the
+      // request is on its way: leaving before that would lose the words.
+      setState("saving");
       timer.current = setTimeout(() => void flush(), wait);
     },
     [flush],

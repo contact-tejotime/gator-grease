@@ -94,7 +94,7 @@ export function NextStepAction({ record }: { record: JobRecord }) {
   const post = (path: string) =>
     send<{ url?: string }>("POST", `/jobs/${job.id}/${path}`).then((result) => {
       if (!result.ok) setError(result.error.message);
-      else if (result.data.url) setUrl(result.data.url);
+      else if (result.data?.url) setUrl(result.data.url);
       else router.refresh();
     });
   return (

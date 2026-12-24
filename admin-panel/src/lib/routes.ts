@@ -8,6 +8,24 @@ export const routes = {
   settingsTab: (tab: string) => `/settings?tab=${tab}`,
   search: "/search",
 
+  dispatch: "/dispatch",
+  /** The board on one day, in one view. The job opens in "Add booking". */
+  dispatchAt: (day: string, view?: string, jobId?: string) => {
+    const query = new URLSearchParams({ day });
+    if (view && view !== "day") query.set("view", view);
+    if (jobId) query.set("job", jobId);
+    return `/dispatch?${query}`;
+  },
+  bookJob: (jobId: string) => `/dispatch?job=${jobId}`,
+  handedBack: (jobId: string) => `/dispatch/handed-back/${jobId}`,
+
+  contracts: "/contracts",
+  contractsView: (view: string) => `/contracts?view=${view}`,
+  newContract: "/contracts/new",
+  newContractFor: (locationId: string) =>
+    `/contracts/new?location=${locationId}`,
+  contract: (id: string) => `/contracts/${id}`,
+
   jobs: "/jobs",
   newJob: "/jobs/new",
   newJobFor: (customerId: string) => `/jobs/new?customer=${customerId}`,

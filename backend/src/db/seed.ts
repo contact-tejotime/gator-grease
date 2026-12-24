@@ -6,6 +6,7 @@ import { emailAddress } from "../http/validation.ts";
 import { createDatabase, type Database, type Transaction } from "./client.ts";
 import { addSampleCustomers } from "./sample/customers.ts";
 import { addSampleJobs, addSamplePrices } from "./sample/jobs.ts";
+import { addSampleScheduling } from "./sample/scheduling.ts";
 import {
   authTokens,
   companies,
@@ -13,6 +14,7 @@ import {
   jobs,
   messages,
   priceListItems,
+  trucks,
   userRoles,
   users,
 } from "./schema/index.ts";
@@ -191,6 +193,11 @@ const STEPS: SampleStep[] = [
     add: addSamplePrices,
   },
   { name: "jobs", isEmpty: emptyTable(jobs), add: addSampleJobs },
+  {
+    name: "trucks, bookings and contracts",
+    isEmpty: emptyTable(trucks),
+    add: addSampleScheduling,
+  },
 ];
 
 /**

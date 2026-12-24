@@ -72,6 +72,7 @@ const listQuery = z.object({
   period: z.enum(PERIODS).default("30"),
   county: optionalText().default(null),
   customer: z.uuid().nullable().default(null),
+  technician: z.uuid().nullable().default(null),
   q: optionalText().default(null),
 });
 
@@ -81,8 +82,12 @@ export const jobRoutes = [
     path: "/jobs",
     access: office,
     query: listQuery.extend({ page: pageNumber }),
-    handler: ({ context, user, query: { customer, ...query } }) =>
-      listJobs(context, user.companyId, { ...query, customerId: customer }),
+    handler: ({ context, user, query: { customer, technician, ...query } }) =>
+      listJobs(context, user.companyId, {
+        ...query,
+        customerId: customer,
+        technicianId: technician,
+      }),
   }),
   route({
     method: "get",
@@ -92,7 +97,7 @@ export const jobRoutes = [
     handler: async ({
       context,
       user,
-      query: { customer, ...query },
+      query: { customer, technician, ...query },
       response,
     }) =>
       sendDownload(response, {
@@ -102,6 +107,7 @@ export const jobRoutes = [
         data: await exportJobs(context, user.companyId, {
           ...query,
           customerId: customer,
+          technicianId: technician,
         }),
       }),
   }),

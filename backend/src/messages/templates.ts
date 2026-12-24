@@ -158,3 +158,150 @@ export function quoteQuestion(input: {
     text: `${input.customer} asked about job ${input.number}: {link}`,
   };
 }
+
+/* ---------- Visits: to customers ---------- */
+
+export function visitBooked(input: {
+  company: string;
+  name: string;
+  place: string;
+  when: string;
+  technician: string;
+  moved: boolean;
+}): MessageContent {
+  const what = input.moved ? "has a new time" : "is booked";
+  return {
+    template: input.moved ? "visit_moved" : "visit_booked",
+    subject: `Your visit at ${input.place} ${what}: ${input.when}`,
+    lines: [
+      `Hi ${input.name},`,
+      `Your visit at ${input.place} ${what}: ${input.when}. ${input.technician} will come.`,
+      "We send a reminder the day before, and a message when the technician is on the way.",
+    ],
+    text: `${input.company}: your visit at ${input.place} ${what}: ${input.when}. ${input.technician} will come.`,
+  };
+}
+
+export function visitCancelled(input: {
+  company: string;
+  name: string;
+  place: string;
+  when: string;
+}): MessageContent {
+  return {
+    template: "visit_cancelled",
+    subject: `Your visit at ${input.place} on ${input.when} is cancelled`,
+    lines: [
+      `Hi ${input.name},`,
+      `The visit at ${input.place} on ${input.when} will not take place. We will be in touch about a new time.`,
+    ],
+    text: `${input.company}: the visit at ${input.place} on ${input.when} is cancelled. We will be in touch about a new time.`,
+  };
+}
+
+export function visitReminder(input: {
+  company: string;
+  name: string;
+  place: string;
+  when: string;
+  technician: string;
+}): MessageContent {
+  return {
+    template: "visit_reminder",
+    subject: `Reminder: ${input.technician} comes to ${input.place} ${input.when}`,
+    lines: [
+      `Hi ${input.name},`,
+      `A reminder that ${input.technician} comes to ${input.place} ${input.when}. Please keep the way to the grease trap clear.`,
+    ],
+    text: `${input.company}: reminder, ${input.technician} comes to ${input.place} ${input.when}.`,
+  };
+}
+
+export function onMyWay(input: {
+  company: string;
+  name: string;
+  place: string;
+  technician: string;
+  arrives: string;
+  url: string;
+}): MessageContent {
+  return {
+    template: "on_my_way",
+    subject: `${input.technician} is on the way to ${input.place}`,
+    lines: [
+      `Hi ${input.name},`,
+      `${input.technician} is on the way to ${input.place} and expects to arrive about ${input.arrives}.`,
+    ],
+    button: { label: "See the arrival time", url: input.url },
+    text: `${input.company}: ${input.technician} is on the way to ${input.place}, arriving about ${input.arrives}. {link}`,
+  };
+}
+
+export function timesOffered(input: {
+  company: string;
+  name: string;
+  place: string;
+  count: number;
+  url: string;
+}): MessageContent {
+  return {
+    template: "times_offered",
+    subject: `Choose a time for your visit at ${input.place}`,
+    lines: [
+      `Hi ${input.name},`,
+      `We have ${input.count} times for the visit at ${input.place}. Choose the one that suits you and it is booked at once.`,
+    ],
+    button: { label: "Choose a time", url: input.url },
+    text: `${input.company}: choose a time for your visit at ${input.place}: {link}`,
+  };
+}
+
+/* ---------- Visits: to technicians and the office ---------- */
+
+export function jobForTechnician(input: {
+  company: string;
+  change: "new" | "moved" | "removed";
+  place: string;
+  when: string;
+  address: string;
+  url: string;
+}): MessageContent {
+  const first = {
+    new: `New job: ${input.place}, ${input.when}.`,
+    moved: `Moved: ${input.place} is now ${input.when}.`,
+    removed: `Taken off your list: ${input.place}, ${input.when}.`,
+  }[input.change];
+  return {
+    template: `job_${input.change}_for_technician`,
+    subject: first,
+    lines: [first, input.address],
+    button: { label: "Open the job", url: input.url },
+    text:
+      input.change === "removed"
+        ? `${input.company}: ${first}`
+        : `${input.company}: ${first} ${input.address}. {link}`,
+  };
+}
+
+export function handBackNotice(input: {
+  company: string;
+  technician: string;
+  number: number;
+  place: string;
+  when: string;
+  reason: string;
+  note: string | null;
+  url: string;
+}): MessageContent {
+  return {
+    template: "hand_back_notice",
+    subject: `${input.technician} cannot do job ${input.number}, ${input.place}`,
+    lines: [
+      `${input.technician} cannot do job ${input.number} at ${input.place}, ${input.when}: ${input.reason}.`,
+      ...(input.note ? [`Their note: ${input.note}`] : []),
+      "Give the job another time or another technician.",
+    ],
+    button: { label: "Decide now", url: input.url },
+    text: `${input.company}: ${input.technician} cannot do job ${input.number} at ${input.place}, ${input.when}. Decide: {link}`,
+  };
+}

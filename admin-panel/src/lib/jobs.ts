@@ -1,5 +1,7 @@
 import type { Tone } from "@/components/ui";
+import type { ContractStatus } from "./contracts";
 import type { Customer, Location } from "./customers";
+import type { Booking, HandBackReason } from "./scheduling";
 import type { Frequency, PreferredTime } from "./words";
 
 export * from "./words";
@@ -93,6 +95,9 @@ export type Job = {
   estimatedGallons: number;
   closedReason: string | null;
   templateId: string;
+  contractId: string | null;
+  queueId: string | null;
+  holdUntil: string | null;
 };
 
 export type JobRecord = {
@@ -114,6 +119,29 @@ export type JobRecord = {
   } | null;
   diary: DiaryEntry[];
   profit: Profit;
+  /** The visit on the board, when there is one. */
+  booking: Booking | null;
+  handBack: {
+    reason: HandBackReason;
+    note: string | null;
+    at: string;
+    technician: string;
+  } | null;
+  contract: ContractSummary | null;
+  queue: { id: string; name: string } | null;
+};
+
+export type ContractSummary = {
+  id: string;
+  frequency: Frequency;
+  frequencyLabel: string;
+  booking: "fixed_date" | "flexible";
+  nextVisitOn: string;
+  renewsOn: string;
+  signedOn: string | null;
+  priceCents: number;
+  yearlyCents: number;
+  status: ContractStatus;
 };
 
 /* ---------- Words ---------- */

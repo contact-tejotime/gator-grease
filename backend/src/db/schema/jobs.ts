@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -17,7 +18,10 @@ import { companies, files, messages, users } from "./auth.ts";
 import { identity, moment } from "./columns.ts";
 import { customers, locations } from "./customers.ts";
 
-/* Module 3: prices, job templates, jobs, quotes, private links, the diary. */
+/*
+ * Module 3: prices, job templates, jobs, quotes, private links, the diary.
+ * Module 4 adds queues and contracts here, because a job points at them.
+ */
 
 export const jobCategory = pgEnum("job_category", [
   "standard",
@@ -119,6 +123,141 @@ export const jobTemplateLines = pgTable(
   ],
 );
 
+/** Named lists of jobs on hold: "Waiting for the customer". */
+export const queues = pgTable(
+  "queues",
+  {
+    ...identity(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id),
+    name: text("name").notNull(),
+    position: integer("position").notNull().default(0),
+    archivedAt: moment("archived_at"),
+  },
+  (table) => [
+    unique("queues_company_id_id_key").on(table.companyId, table.id),
+    uniqueIndex("queues_name_key")
+      .on(table.companyId, sql`lower(${table.name})`)
+      .where(sql`${table.archivedAt} is null`),
+  ],
+);
+
+/**
+ * fixed_date: every visit is booked on its date by itself.
+ * flexible: the frequency is a guide. The visit shows as due ahead of time
+ * and the office picks the day, so one area is served in one trip.
+ */
+export const contractBooking = pgEnum("contract_booking", [
+  "fixed_date",
+  "flexible",
+]);
+
+/** A maintenance contract: the same visit again and again, at its own price. */
+export const contracts = pgTable(
+  "contracts",
+  {
+    ...identity(),
+    companyId: uuid("company_id").notNull(),
+    customerId: uuid("customer_id").notNull(),
+    locationId: uuid("location_id").notNull(),
+    templateId: uuid("template_id").notNull(),
+    frequency: frequency("frequency").notNull(),
+    booking: contractBooking("booking").notNull().default("flexible"),
+    startsOn: date("starts_on", { mode: "string" }).notNull(),
+    /** The next booked date when fixed, the "due about" date when flexible. */
+    nextVisitOn: date("next_visit_on", { mode: "string" }).notNull(),
+    renewsOn: date("renews_on", { mode: "string" }).notNull(),
+    endsOn: date("ends_on", { mode: "string" }),
+    /** Applied to the price at renewal. 4 is 4 percent. */
+    yearlyIncreasePercent: integer("yearly_increase_percent")
+      .notNull()
+      .default(0),
+    /** Empty until the office uploads the signed agreement. */
+    signedOn: date("signed_on", { mode: "string" }),
+    agreementFileId: uuid("agreement_file_id"),
+    /** "08:00" where the company is. */
+    visitTime: text("visit_time").notNull().default("08:00"),
+    durationMinutes: integer("duration_minutes").notNull().default(60),
+    technicianId: uuid("technician_id"),
+    category: jobCategory("category").notNull().default("standard"),
+    cancelRequestedAt: moment("cancel_requested_at"),
+    cancelNote: text("cancel_note"),
+    endedAt: moment("ended_at"),
+    endedReason: text("ended_reason"),
+    notes: text("notes"),
+    createdBy: uuid("created_by"),
+  },
+  (table) => [
+    foreignKey({
+      name: "contracts_customer_fk",
+      columns: [table.companyId, table.customerId],
+      foreignColumns: [customers.companyId, customers.id],
+    }),
+    foreignKey({
+      name: "contracts_location_fk",
+      columns: [table.companyId, table.locationId],
+      foreignColumns: [locations.companyId, locations.id],
+    }),
+    foreignKey({
+      name: "contracts_template_fk",
+      columns: [table.companyId, table.templateId],
+      foreignColumns: [jobTemplates.companyId, jobTemplates.id],
+    }),
+    foreignKey({
+      name: "contracts_technician_fk",
+      columns: [table.companyId, table.technicianId],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    foreignKey({
+      name: "contracts_agreement_fk",
+      columns: [table.companyId, table.agreementFileId],
+      foreignColumns: [files.companyId, files.id],
+    }),
+    foreignKey({
+      name: "contracts_created_by_fk",
+      columns: [table.companyId, table.createdBy],
+      foreignColumns: [users.companyId, users.id],
+    }),
+    unique("contracts_company_id_id_key").on(table.companyId, table.id),
+    index("contracts_location_idx").on(table.locationId),
+    index("contracts_company_next_idx").on(table.companyId, table.nextVisitOn),
+    check(
+      "contracts_increase_range",
+      sql`${table.yearlyIncreasePercent} between 0 and 100`,
+    ),
+  ],
+);
+
+/** The price of one visit under the contract. Replaces the price list. */
+export const contractLines = pgTable(
+  "contract_lines",
+  {
+    ...identity(),
+    companyId: uuid("company_id").notNull(),
+    contractId: uuid("contract_id").notNull(),
+    priceItemId: uuid("price_item_id"),
+    description: text("description").notNull(),
+    quantity: integer("quantity").notNull().default(1),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    position: integer("position").notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "contract_lines_contract_fk",
+      columns: [table.companyId, table.contractId],
+      foreignColumns: [contracts.companyId, contracts.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "contract_lines_price_item_fk",
+      columns: [table.companyId, table.priceItemId],
+      foreignColumns: [priceListItems.companyId, priceListItems.id],
+    }),
+    index("contract_lines_contract_idx").on(table.contractId),
+    check("contract_lines_quantity_positive", sql`${table.quantity} > 0`),
+  ],
+);
+
 export const jobSource = pgEnum("job_source", ["quote", "contract", "office"]);
 
 export const jobStatus = pgEnum("job_status", [
@@ -166,9 +305,24 @@ export const jobs = pgTable(
     closedReason: text("closed_reason"),
     /** When it was completed, unsuccessful or cancelled. */
     closedAt: moment("closed_at"),
+    /** The contract this visit belongs to. */
+    contractId: uuid("contract_id"),
+    /** On hold in a named queue, until a date if one is set. */
+    queueId: uuid("queue_id"),
+    holdUntil: date("hold_until", { mode: "string" }),
     createdBy: uuid("created_by"),
   },
   (table) => [
+    foreignKey({
+      name: "jobs_contract_fk",
+      columns: [table.companyId, table.contractId],
+      foreignColumns: [contracts.companyId, contracts.id],
+    }),
+    foreignKey({
+      name: "jobs_queue_fk",
+      columns: [table.companyId, table.queueId],
+      foreignColumns: [queues.companyId, queues.id],
+    }),
     foreignKey({
       name: "jobs_customer_fk",
       columns: [table.companyId, table.customerId],
@@ -194,6 +348,7 @@ export const jobs = pgTable(
     index("jobs_company_status_idx").on(table.companyId, table.status),
     index("jobs_customer_idx").on(table.customerId),
     index("jobs_location_idx").on(table.locationId),
+    index("jobs_contract_idx").on(table.contractId),
   ],
 );
 

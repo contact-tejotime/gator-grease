@@ -97,3 +97,42 @@ export function timeLabel(moment: Date, timeZone: string): string {
     })
     .replace(/\s/g, " ");
 }
+
+/** "2027-03" of a date. */
+export const monthOf = (date: DateString) => date.slice(0, 7);
+
+/** The first and the day after the last day of "2027-03". */
+export function monthRange(month: string): {
+  from: DateString;
+  to: DateString;
+} {
+  const from = `${month}-01`;
+  return { from, to: addMonths(from, 1) };
+}
+
+export const addMinutes = (moment: Date, minutes: number) =>
+  new Date(moment.getTime() + minutes * 60_000);
+
+/** "13:00" from minutes since midnight. */
+export const clockOf = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Minutes since midnight of "13:30". */
+export function minutesOf(time: string): number {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+/** "Thu 24 Dec, 1:00 PM" where the company is. */
+export function whenLabel(moment: Date, timeZone: string): string {
+  const day = moment
+    .toLocaleDateString("en-GB", {
+      timeZone,
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+    })
+    .replace(",", "")
+    .replace("Sept", "Sep");
+  return `${day}, ${timeLabel(moment, timeZone)}`;
+}
