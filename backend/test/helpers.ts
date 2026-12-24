@@ -44,8 +44,10 @@ export async function createTestApp(
   const queued: string[] = [];
   const logger = createLogger("silent");
 
+  const storage = createLocalStorage(uploadDir);
   const messenger = createMessenger({
     db,
+    storage,
     queue: {
       send(_executor, name, data) {
         if (name === "deliver-message" && "messageId" in data) {
@@ -74,7 +76,7 @@ export async function createTestApp(
   const context: AppContext = {
     config,
     db,
-    storage: createLocalStorage(uploadDir),
+    storage,
     messenger,
     logger,
     now,

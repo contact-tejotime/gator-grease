@@ -1,0 +1,146 @@
+import type { Tone } from "@/components/ui";
+import type { Customer, Location } from "./customers";
+import type { Frequency, PreferredTime } from "./words";
+
+export * from "./words";
+
+export type Category = "standard" | "after_hours" | "emergency";
+export type JobStatus =
+  | "draft"
+  | "quote"
+  | "work_order"
+  | "in_progress"
+  | "completed"
+  | "unsuccessful"
+  | "cancelled";
+
+export type Line = {
+  id?: string;
+  priceItemId: string | null;
+  description: string;
+  quantity: number;
+  unitPriceCents: number;
+};
+
+export type PriceItem = {
+  id: string;
+  code: string;
+  description: string;
+  unitPriceCents: number;
+  capacityFrom: number | null;
+  capacityTo: number | null;
+  appliesTo: Category[];
+};
+
+export type JobTemplate = {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string | null;
+  category: Category;
+  addsCleaningPrice: boolean;
+  createsManifest: boolean;
+  durationMinutes: number;
+  lines: { priceItemId: string; quantity: number }[];
+};
+
+export type Profit = {
+  revenueCents: number;
+  laborMinutes: number;
+  laborCents: number;
+  fuelCents: number;
+  gallons: number;
+  disposalCents: number;
+  profitCents: number;
+  marginPercent: number;
+};
+
+export type DiaryEntry = {
+  id: string;
+  at: string;
+  kind: "note" | "status" | "message" | "customer" | "file";
+  author: string;
+  text: string;
+  delivery: "queued" | "sent" | "failed" | "not_configured" | null;
+  fileId: string | null;
+  fileName: string | null;
+};
+
+export const STAGES = [
+  "created",
+  "work_order",
+  "scheduled",
+  "in_progress",
+  "completed",
+  "invoiced",
+  "paid",
+  "report_sent",
+] as const;
+export type Stage = (typeof STAGES)[number];
+
+export type Job = {
+  id: string;
+  number: number;
+  status: JobStatus;
+  source: "quote" | "contract" | "office";
+  category: Category;
+  description: string;
+  instructions: string | null;
+  frequency: Frequency | null;
+  poNumber: string | null;
+  preferredTime: PreferredTime | null;
+  durationMinutes: number;
+  estimatedGallons: number;
+  closedReason: string | null;
+  templateId: string;
+};
+
+export type JobRecord = {
+  job: Job;
+  stage: Stage | null;
+  customer: Customer;
+  location: Location;
+  template: { id: string; name: string; createsManifest: boolean };
+  lines: Line[];
+  subtotalCents: number;
+  taxCents: number;
+  totalCents: number;
+  missingPrice: boolean;
+  quote: {
+    sentAt: string;
+    acceptedAt: string | null;
+    acceptedName: string | null;
+    signedFileId: string | null;
+  } | null;
+  diary: DiaryEntry[];
+  profit: Profit;
+};
+
+/* ---------- Words ---------- */
+
+export const CATEGORIES: Record<Category, string> = {
+  standard: "Standard",
+  after_hours: "After hours",
+  emergency: "Emergency",
+};
+
+export const JOB_STATUS: Record<JobStatus, { label: string; tone: Tone }> = {
+  draft: { label: "Draft", tone: "neutral" },
+  quote: { label: "Quote sent", tone: "blue" },
+  work_order: { label: "Work order", tone: "amber" },
+  in_progress: { label: "In progress", tone: "blue" },
+  completed: { label: "Completed", tone: "green" },
+  unsuccessful: { label: "Unsuccessful", tone: "red" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
+};
+
+export const isOpen = (status: JobStatus) =>
+  ["draft", "quote", "work_order", "in_progress"].includes(status);
+
+/** 60 is "1 hour", 90 is "1.5 hours", 30 is "30 minutes". */
+export const durationLabel = (minutes: number) =>
+  minutes < 60
+    ? `${minutes} minutes`
+    : `${minutes / 60} ${minutes === 60 ? "hour" : "hours"}`;
+
+export const DURATIONS = [30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];

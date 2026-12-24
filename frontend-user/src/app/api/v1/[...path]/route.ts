@@ -13,6 +13,7 @@ const TO_BACKEND = [
   "content-type",
   "content-length",
   "user-agent",
+  "x-file-name",
   "x-forwarded-for",
 ];
 const TO_BROWSER = [

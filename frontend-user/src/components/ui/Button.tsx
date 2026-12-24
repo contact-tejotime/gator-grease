@@ -14,7 +14,7 @@ type ButtonProps = {
   children: ReactNode;
 } & Pick<
   ComponentProps<"button">,
-  "onClick" | "disabled" | "type" | "aria-label"
+  "onClick" | "disabled" | "type" | "form" | "aria-label"
 >;
 
 export function Button({

@@ -1726,3 +1726,279 @@ a.sidebar__user:hover {
 .brand--plain {
   padding: 0;
 }
+
+/* A real check box behind the check row of the design. */
+.check-field {
+  position: relative;
+  cursor: pointer;
+}
+
+.check-field input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+
+.check-field input:not(:checked) + .check-row__mark {
+  background: #fff;
+  border-color: var(--color-border-dashed);
+}
+
+.check-field:has(input:checked) {
+  border-color: var(--color-brand);
+}
+
+.check-field:has(input:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.check-field:has(input:disabled) {
+  opacity: 0.6;
+}
+
+textarea.field {
+  resize: vertical;
+}
+
+/* A filter that looks like the chips of the design. */
+.chip--select {
+  padding-right: 4px;
+}
+
+.chip--select select {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  min-height: 32px;
+  max-width: 180px;
+  outline: 0;
+}
+
+.chip--select:focus-within {
+  border-color: var(--color-brand);
+}
+
+.chip--select.is-pending {
+  opacity: 0.6;
+}
+
+.empty-state {
+  padding: 28px 18px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+/* Tabs scroll sideways on a phone instead of breaking into lines. */
+@media (max-width: 799px) {
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    white-space: nowrap;
+    min-height: 44px;
+  }
+
+  .chip,
+  .chip--select select {
+    min-height: 40px;
+  }
+}
+
+.picture {
+  display: block;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--tone-neutral-bg);
+}
+
+/* A file box that looks like a button. */
+.file-button {
+  position: relative;
+  overflow: hidden;
+}
+
+.file-button input {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  min-height: 40px;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 0;
+}
+
+.file-button:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Wide dialogs, for forms with two columns. */
+.dialog--wide {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.table tr.is-selected td,
+.table tr.is-selected th {
+  background: var(--color-today);
+}
+
+/* Forms stay readable on a wide screen. */
+.form-card {
+  max-width: 760px;
+}
+
+.plain-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.plain-list {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.pre-line {
+  white-space: pre-line;
+}
+
+.break-word {
+  overflow-wrap: anywhere;
+}
+
+.list-row--link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.list-row--link:hover {
+  background: var(--color-surface-subtle);
+}
+
+.trap-row {
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  border-top: 1px solid var(--color-border);
+  padding-top: 14px;
+}
+
+.search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.search input {
+  align-self: stretch;
+  min-height: 40px;
+}
+
+.btn.is-disabled {
+  opacity: 0.6;
+}
+
+/* Words next to an icon that a phone has no room for. */
+@media (max-width: 799px) {
+  .wide-only {
+    display: none;
+  }
+}
+
+.spread--top {
+  align-items: flex-start;
+}
+
+/* The line editor: boxes inside a table. */
+.lines .field {
+  min-height: 40px;
+  width: 100%;
+}
+
+.lines td {
+  vertical-align: middle;
+}
+
+.lines .num .field {
+  text-align: right;
+}
+
+.lines__qty {
+  max-width: 90px;
+}
+
+.pick {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  background: #fff;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.pick:hover {
+  border-color: var(--color-brand);
+}
+
+.save-state {
+  min-height: 1.4em;
+}
+
+/* A list of choices that looks like a button. */
+.select-button {
+  position: relative;
+  align-self: flex-start;
+}
+
+.select-button select {
+  position: absolute;
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+  min-height: 40px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.select-button:focus-within {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+@media (max-width: 799px) {
+  .search .kbd {
+    display: none;
+  }
+
+  /* Text buttons are as easy to tap as the others. */
+  .link-button {
+    min-height: 40px;
+  }
+}
+
+/* Many choices in a row wrap instead of leaving the screen. */
+.segmented {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+@media (max-width: 799px) {
+  .segmented__option {
+    min-height: 40px;
+  }
+}

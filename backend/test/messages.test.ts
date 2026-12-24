@@ -15,7 +15,7 @@ import { createPgBossQueue } from "../src/queue/queue.ts";
 import { createTestApp } from "./helpers.ts";
 
 const test = await createTestApp();
-const { config, db } = test.context;
+const { config, db, storage } = test.context;
 const logger = createLogger("silent");
 let companyId: string;
 
@@ -43,6 +43,7 @@ function setUp(transports: Transports) {
       },
     },
     box: createBox(config.appSecret, "messages"),
+    storage,
     logger,
     now: () => new Date(),
   });
@@ -114,7 +115,7 @@ describe("messenger", () => {
 
 describe("transports", () => {
   it("are off without keys", () => {
-    expect(createTransports({ smtp: null, twilio: null })).toEqual({
+    expect(createTransports({ smtp: null, twilio: null })).toMatchObject({
       email: null,
       text: null,
     });

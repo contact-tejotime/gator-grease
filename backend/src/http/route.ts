@@ -3,6 +3,7 @@ import type { z } from "zod";
 import type { AppContext } from "../context.ts";
 import type { Role, Site } from "../lib/roles.ts";
 import type { Limit } from "./limits.ts";
+import type { UploadedFile, UploadRule } from "./upload.ts";
 
 /**
  * Who may call a route. Every route must say so: the server does not start
@@ -49,6 +50,8 @@ export type RouteInput<A extends Access, P, Q, B> = {
   params: Parsed<P>;
   query: Parsed<Q>;
   body: Parsed<B>;
+  /** The uploaded file. Only on routes with an upload rule. */
+  file: UploadedFile;
   request: Request;
   response: Response;
 };
@@ -62,6 +65,8 @@ export type Route = {
   params?: Schema;
   query?: Schema;
   body?: Schema;
+  /** The body is one file, sent as it is. */
+  upload?: UploadRule;
   /** Status of a normal answer. Without a returned value it is always 204. */
   status?: number;
   // Each route() call below checks its own handler against its schemas.
@@ -83,6 +88,7 @@ export function route<
   params?: P;
   query?: Q;
   body?: B;
+  upload?: UploadRule;
   status?: number;
   handler: (input: RouteInput<A, P, Q, B>) => Promise<unknown>;
 }): Route {

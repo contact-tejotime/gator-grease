@@ -1,12 +1,18 @@
 import { eq } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { hashPassword, hashToken, newToken } from "../lib/crypto.ts";
 import type { Role } from "../lib/roles.ts";
 import { emailAddress } from "../http/validation.ts";
-import { createDatabase, type Database } from "./client.ts";
+import { createDatabase, type Database, type Transaction } from "./client.ts";
+import { addSampleCustomers } from "./sample/customers.ts";
+import { addSampleJobs, addSamplePrices } from "./sample/jobs.ts";
 import {
   authTokens,
   companies,
+  customers,
+  jobs,
   messages,
+  priceListItems,
   userRoles,
   users,
 } from "./schema/index.ts";
@@ -92,81 +98,129 @@ export function samplePeople(seedEmails = ""): SamplePerson[] {
   }));
 }
 
-/** Adds the sample company once. Running it again changes nothing. */
+/** The company with its people. */
+async function addSampleCompany(
+  tx: Transaction,
+  passwordHash: string,
+  people: SamplePerson[],
+): Promise<string> {
+  const [company] = await tx
+    .insert(companies)
+    .values({
+      name: SAMPLE_COMPANY,
+      address: "[COMPANY ADDRESS]",
+      state: "FL",
+      phone: "[PHONE]",
+      email: "[EMAIL]",
+      website: "[WEBSITE]",
+      licenseNumber: "[NUMBER]",
+      laborCentsPerHour: 2800,
+      fuelCentsPerJob: 900,
+    })
+    .returning();
+  if (!company) throw new Error("The sample company was not saved.");
+
+  const start = Date.now();
+  for (const [index, { roles, invited, ...person }] of people.entries()) {
+    const [user] = await tx
+      .insert(users)
+      .values({
+        ...person,
+        // One second apart, so lists show them in this order.
+        createdAt: new Date(start + index * 1000),
+        companyId: company.id,
+        status: invited ? "invited" : "active",
+        passwordHash: invited ? null : passwordHash,
+      })
+      .returning({ id: users.id });
+    if (!user) throw new Error(`${person.name} was not saved.`);
+    await tx.insert(userRoles).values(
+      roles.map((role) => ({
+        companyId: company.id,
+        userId: user.id,
+        role,
+      })),
+    );
+    if (invited) {
+      // Looks sent, but nobody has this link: use "Resend" to get one.
+      await tx.insert(authTokens).values({
+        companyId: company.id,
+        userId: user.id,
+        purpose: "invite",
+        tokenHash: hashToken(newToken()),
+        expiresAt: new Date(start + 7 * 24 * 60 * 60 * 1000),
+      });
+      await tx.insert(messages).values({
+        companyId: company.id,
+        userId: user.id,
+        channel: "email",
+        recipient: person.email,
+        template: "staff_invite",
+        subject: `Your ${SAMPLE_COMPANY} login`,
+        body: "Sample invite. Nothing was sent.",
+        status: "sent",
+        sentAt: new Date(start),
+      });
+    }
+  }
+  return company.id;
+}
+
+/** One part of the sample data. It runs only when its table is empty. */
+type SampleStep = {
+  name: string;
+  isEmpty: (tx: Transaction, companyId: string) => Promise<boolean>;
+  add: (tx: Transaction, companyId: string) => Promise<void>;
+};
+
+const emptyTable =
+  (table: PgTable & { companyId: PgColumn }): SampleStep["isEmpty"] =>
+  async (tx, companyId) =>
+    (await tx.$count(table, eq(table.companyId, companyId))) === 0;
+
+/** In the order of the modules: later parts use the records of earlier ones. */
+const STEPS: SampleStep[] = [
+  {
+    name: "customers",
+    isEmpty: emptyTable(customers),
+    add: addSampleCustomers,
+  },
+  {
+    name: "prices and job templates",
+    isEmpty: emptyTable(priceListItems),
+    add: addSamplePrices,
+  },
+  { name: "jobs", isEmpty: emptyTable(jobs), add: addSampleJobs },
+];
+
+/**
+ * Adds the sample company, and the parts of the sample data it does not have
+ * yet. Running it again changes nothing. Returns the names of what was added.
+ */
 export async function seed(
   db: Database,
   password: string,
   people = SAMPLE_PEOPLE,
-): Promise<boolean> {
+): Promise<string[]> {
   const passwordHash = await hashPassword(password);
 
   return db.transaction(async (tx) => {
-    const existing = await tx
+    const added: string[] = [];
+    const [existing] = await tx
       .select({ id: companies.id })
       .from(companies)
       .where(eq(companies.name, SAMPLE_COMPANY));
-    if (existing.length > 0) return false;
-
-    const [company] = await tx
-      .insert(companies)
-      .values({
-        name: SAMPLE_COMPANY,
-        address: "[COMPANY ADDRESS]",
-        state: "FL",
-        phone: "[PHONE]",
-        email: "[EMAIL]",
-        website: "[WEBSITE]",
-        licenseNumber: "[NUMBER]",
-        laborCentsPerHour: 2800,
-        fuelCentsPerJob: 900,
-      })
-      .returning();
-    if (!company) throw new Error("The sample company was not saved.");
-
-    const start = Date.now();
-    for (const [index, { roles, invited, ...person }] of people.entries()) {
-      const [user] = await tx
-        .insert(users)
-        .values({
-          ...person,
-          // One second apart, so lists show them in this order.
-          createdAt: new Date(start + index * 1000),
-          companyId: company.id,
-          status: invited ? "invited" : "active",
-          passwordHash: invited ? null : passwordHash,
-        })
-        .returning({ id: users.id });
-      if (!user) throw new Error(`${person.name} was not saved.`);
-      await tx.insert(userRoles).values(
-        roles.map((role) => ({
-          companyId: company.id,
-          userId: user.id,
-          role,
-        })),
-      );
-      if (invited) {
-        // Looks sent, but nobody has this link: use "Resend" to get one.
-        await tx.insert(authTokens).values({
-          companyId: company.id,
-          userId: user.id,
-          purpose: "invite",
-          tokenHash: hashToken(newToken()),
-          expiresAt: new Date(start + 7 * 24 * 60 * 60 * 1000),
-        });
-        await tx.insert(messages).values({
-          companyId: company.id,
-          userId: user.id,
-          channel: "email",
-          recipient: person.email,
-          template: "staff_invite",
-          subject: `Your ${SAMPLE_COMPANY} login`,
-          body: "Sample invite. Nothing was sent.",
-          status: "sent",
-          sentAt: new Date(start),
-        });
-      }
+    let companyId = existing?.id;
+    if (!companyId) {
+      companyId = await addSampleCompany(tx, passwordHash, people);
+      added.push("company and people");
     }
-    return true;
+    for (const step of STEPS) {
+      if (!(await step.isEmpty(tx, companyId))) continue;
+      await step.add(tx, companyId);
+      added.push(step.name);
+    }
+    return added;
   });
 }
 
@@ -186,8 +240,8 @@ if (import.meta.main) {
   try {
     const added = await seed(db, SEED_PASSWORD, people);
     console.log(
-      added
-        ? `Sample data added. Logins: ${people
+      added.length > 0
+        ? `Sample data added: ${added.join(", ")}. Logins: ${people
             .filter((person) => !person.invited)
             .map((person) => person.email)
             .join(", ")}`

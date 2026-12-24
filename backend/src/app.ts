@@ -7,13 +7,29 @@ import { mountRoutes } from "./http/mount.ts";
 import type { Route } from "./http/route.ts";
 import { notFound } from "./lib/errors.ts";
 import { authRoutes } from "./modules/auth/routes.ts";
+import { companyRoutes } from "./modules/company/routes.ts";
+import { customerRoutes } from "./modules/customers/routes.ts";
 import { fileRoutes } from "./modules/files/routes.ts";
+import { jobRoutes } from "./modules/jobs/routes.ts";
+import { pricingRoutes } from "./modules/pricing/routes.ts";
+import { quoteRoutes } from "./modules/quotes/routes.ts";
+import { searchRoutes } from "./modules/search/routes.ts";
 import { staffRoutes } from "./modules/staff/routes.ts";
 
 export const API_PREFIX = "/api/v1";
 
 /** Every route of the API. A new module adds its list here. */
-export const routes: Route[] = [...authRoutes, ...staffRoutes, ...fileRoutes];
+export const routes: Route[] = [
+  ...authRoutes,
+  ...staffRoutes,
+  ...fileRoutes,
+  ...customerRoutes,
+  ...searchRoutes,
+  ...companyRoutes,
+  ...pricingRoutes,
+  ...jobRoutes,
+  ...quoteRoutes,
+];
 
 export function createApp(
   context: AppContext,

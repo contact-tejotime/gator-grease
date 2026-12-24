@@ -1,0 +1,309 @@
+import Link from "next/link";
+import {
+  Avatar,
+  PageHead,
+  Pill,
+  Step,
+  Tab,
+  Tabs,
+  type Tone,
+} from "@/components/ui";
+import { addressLine } from "@/lib/customers";
+import { dateTime } from "@/lib/format";
+import {
+  CATEGORIES,
+  frequencyLabel,
+  isOpen,
+  JOB_STATUS,
+  PREFERRED,
+  STAGES,
+  type JobRecord,
+  type PriceItem,
+  type Stage,
+} from "@/lib/jobs";
+import { routes } from "@/lib/routes";
+import { initials, phoneLabel } from "@/lib/user";
+import { Diary, DiaryNote } from "./Diary";
+import { JobActions, NextStepAction } from "./JobActions";
+import { JobBilling } from "./JobBilling";
+import { JobDocuments } from "./JobDocuments";
+import { ProfitCard } from "./ProfitCard";
+
+type JobCardProps = {
+  record: JobRecord;
+  prices: PriceItem[];
+  timeZone: string;
+  tab: string;
+};
+
+const FIRST_STEP = {
+  quote: "Quote",
+  contract: "From contract",
+  office: "Created",
+};
+const STEP_LABELS: Record<Exclude<Stage, "created">, string> = {
+  work_order: "Work order",
+  scheduled: "Scheduled",
+  in_progress: "In progress",
+  completed: "Completed",
+  invoiced: "Invoiced",
+  paid: "Paid",
+  report_sent: "Report sent",
+};
+
+/** What the office should do now, in one line with the reason under it. */
+function nextStep({ job, quote, customer }: JobRecord, timeZone: string) {
+  const who = customer.billingName ?? customer.name;
+  switch (job.status) {
+    case "quote":
+      return {
+        title: `Waiting for ${who} to accept the quote.`,
+        detail: quote
+          ? `Sent ${dateTime(quote.sentAt, timeZone)}. The job becomes a work order by itself when it is accepted.`
+          : "",
+      };
+    case "work_order":
+      return {
+        title: "This job needs a time.",
+        detail: quote?.acceptedAt
+          ? `${quote.acceptedName} accepted the quote ${dateTime(quote.acceptedAt, timeZone)}.${job.preferredTime ? ` Best time: ${PREFERRED[job.preferredTime].toLowerCase()}.` : ""}`
+          : "It waits under To schedule on the dispatch board.",
+      };
+    case "in_progress":
+      return {
+        title: "The technician is on site.",
+        detail:
+          "The invoice goes to the customer by itself when the job is completed.",
+      };
+    default:
+      return null;
+  }
+}
+
+/** Office 4. Job card. */
+export function JobCard({ record, prices, timeZone, tab }: JobCardProps) {
+  const { job, customer, location, diary, stage } = record;
+  const status = JOB_STATUS[job.status];
+  const next = nextStep(record, timeZone);
+  const files = diary.filter((entry) => entry.fileId);
+  const reached = stage ? STAGES.indexOf(stage) : -1;
+  return (
+    <>
+      <PageHead
+        trail={[{ label: "Jobs", href: routes.jobs }]}
+        title={
+          <span className="row">
+            {location.name}, {job.description}
+            <Pill tone={status.tone}>{status.label}</Pill>
+            {job.category !== "standard" && (
+              <Pill tone="red">{CATEGORIES[job.category]}</Pill>
+            )}
+          </span>
+        }
+        detail={
+          <>
+            Job {job.number},{" "}
+            <Link href={routes.customer(customer.id)}>{customer.name}</Link>.{" "}
+            {addressLine(location)}. {frequencyLabel(job.frequency)}.
+          </>
+        }
+      >
+        <JobActions record={record} />
+      </PageHead>
+      {next ? (
+        <div className="next-step">
+          <div>
+            <b className="text-md">{next.title}</b>
+            <br />
+            <span className="muted">{next.detail}</span>
+          </div>
+          <NextStepAction record={record} />
+        </div>
+      ) : (
+        job.closedReason && (
+          <div className="next-step">
+            <div>
+              <b className="text-md">
+                {job.status === "cancelled"
+                  ? "This job was cancelled."
+                  : "This visit did not work out."}
+              </b>
+              <br />
+              <span className="muted">{job.closedReason}</span>
+            </div>
+          </div>
+        )
+      )}
+      {stage && (
+        <div className="row" role="list" aria-label="Progress of the job">
+          {STAGES.map((name, index) => (
+            <Step
+              key={name}
+              state={
+                index < reached
+                  ? "done"
+                  : index === reached
+                    ? "current"
+                    : "todo"
+              }
+            >
+              {name === "created" ? FIRST_STEP[job.source] : STEP_LABELS[name]}
+            </Step>
+          ))}
+        </div>
+      )}
+      <Tabs label="Job sections">
+        <Tab href={routes.job(job.id)} active={tab === "overview"}>
+          Overview
+        </Tab>
+        <Tab href={routes.jobTab(job.id, "billing")} active={tab === "billing"}>
+          Billing
+        </Tab>
+        <Tab
+          href={routes.jobTab(job.id, "diary")}
+          active={tab === "diary"}
+          count={diary.length}
+        >
+          Diary
+        </Tab>
+        <Tab
+          href={routes.jobTab(job.id, "documents")}
+          active={tab === "documents"}
+          count={files.length}
+        >
+          Documents
+        </Tab>
+      </Tabs>
+      {tab === "billing" ? (
+        <div className="split">
+          <div className="stack split__main">
+            <JobBilling record={record} prices={prices} />
+          </div>
+          <div className="stack split__side">
+            <ProfitCard profit={record.profit} />
+          </div>
+        </div>
+      ) : tab === "diary" ? (
+        <div className="card stack form-card">
+          <DiaryNote jobId={job.id} />
+          <Diary entries={diary} timeZone={timeZone} />
+        </div>
+      ) : tab === "documents" ? (
+        <JobDocuments jobId={job.id} files={files} timeZone={timeZone} />
+      ) : (
+        <Overview record={record} prices={prices} timeZone={timeZone} />
+      )}
+    </>
+  );
+}
+
+function Overview({ record, prices, timeZone }: Omit<JobCardProps, "tab">) {
+  const { job, customer, location, template } = record;
+  return (
+    <div className="split">
+      <div className="stack split__main">
+        <div className="card card--flush">
+          <div className="card__header">
+            <h2>What this job must produce</h2>
+            <span className="muted">Template: {template.name}</span>
+          </div>
+          {outputsOf(record).map(({ title, detail, state, tone }) => (
+            <div className="list-row list-row--compact" key={title}>
+              <div style={{ flex: "1 1 170px" }}>
+                <b>{title}</b>
+                <span className="subline">{detail}</span>
+              </div>
+              <Pill tone={tone}>{state}</Pill>
+            </div>
+          ))}
+        </div>
+        <JobBilling record={record} prices={prices} />
+        <div className="card stack">
+          <h2>Instructions for the technician</h2>
+          <p className="pre-line">{job.instructions ?? "None."}</p>
+          {location.accessNotes && (
+            <p className="muted pre-line">{location.accessNotes}</p>
+          )}
+        </div>
+      </div>
+      <div className="stack split__side">
+        <div className="card stack">
+          <h2>Site contact</h2>
+          {location.contactName ? (
+            <div className="row">
+              <Avatar tone="amber">{initials(location.contactName)}</Avatar>
+              <div style={{ flex: "1 1 120px" }}>
+                <b>{location.contactName}</b>
+                <span className="subline">
+                  {[
+                    location.contactRole,
+                    location.contactPhone && phoneLabel(location.contactPhone),
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              </div>
+            </div>
+          ) : (
+            <p className="muted">
+              Not set.{" "}
+              <Link href={routes.location(location.id)}>Add a contact</Link>
+            </p>
+          )}
+          <p className="muted">
+            Billing goes to {customer.billingName ?? customer.name} at{" "}
+            <Link href={routes.customer(customer.id)}>{customer.name}</Link>.
+          </p>
+        </div>
+        <ProfitCard profit={record.profit} />
+        <div className="card stack">
+          <h2>Latest in the diary</h2>
+          <Diary entries={record.diary.slice(0, 5)} timeZone={timeZone} />
+          <DiaryNote jobId={job.id} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type Output = { title: string; detail: string; state: string; tone: Tone };
+
+function outputsOf({ job, template }: JobRecord): Output[] {
+  const waiting = isOpen(job.status)
+    ? { state: "Waiting", tone: "neutral" as const }
+    : { state: "Not made", tone: "neutral" as const };
+  return [
+    {
+      title: "Service report",
+      detail: "Checklist, measurements, photos and signatures",
+      ...waiting,
+    },
+    ...(template.createsManifest
+      ? [
+          {
+            title: "Truck load",
+            detail: "Gallons are added to the truck when the report is signed",
+            ...waiting,
+          },
+          {
+            title: "Grease waste manifest",
+            detail: "Signed copy stays with the restaurant on the day",
+            ...waiting,
+          },
+        ]
+      : []),
+    {
+      title: "Invoice",
+      detail:
+        job.source === "contract"
+          ? "Built from the contract price"
+          : "Built from the price lines of this job",
+      ...waiting,
+    },
+    {
+      title: "Report to customer",
+      detail: "Emailed by itself when the invoice is paid in full",
+      ...waiting,
+    },
+  ];
+}

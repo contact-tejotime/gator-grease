@@ -1,42 +1,99 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { PageSkeleton } from "@/components/ui";
+import {
+  AuthoritySettings,
+  type AuthorityList,
+} from "@/components/settings/AuthoritySettings";
+import {
+  CompanySettings,
+  type CompanyDetails,
+} from "@/components/settings/CompanySettings";
+import { PriceSettings } from "@/components/settings/PriceSettings";
 import { StaffSettings } from "@/components/settings/StaffSettings";
+import { TemplateSettings } from "@/components/settings/TemplateSettings";
+import { PageHead, PageSkeleton, Tab, Tabs } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api";
+import type { JobTemplate, PriceItem } from "@/lib/jobs";
+import { one } from "@/lib/query";
+import { routes } from "@/lib/routes";
 import type { StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Settings" };
 
-/**
- * Office 13. Settings. Staff access is here now; company details, prices,
- * trucks, the disposal facility, cost rates and rules join with the module
- * that needs them.
- */
-export default function SettingsPage() {
+const TABS = {
+  staff: "Staff",
+  prices: "Price list",
+  templates: "Job templates",
+  manifests: "Manifests",
+  company: "Company",
+} as const;
+type TabName = keyof typeof TABS;
+
+/** Office 13. Settings, one tab per subject. */
+export default function SettingsPage(props: PageProps<"/settings">) {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Settings />
+      <Settings {...props} />
     </Suspense>
   );
 }
 
-async function Settings() {
-  const [user, { staff }] = await Promise.all([
-    getCurrentUser(),
-    apiGet<{ staff: StaffMember[] }>("/staff"),
-  ]);
+async function Settings({ searchParams }: PageProps<"/settings">) {
+  const chosen = one((await searchParams).tab);
+  const tab: TabName = chosen && chosen in TABS ? (chosen as TabName) : "staff";
+  const user = await getCurrentUser();
   const isOwner = user.roles.includes("owner");
   return (
     <>
-      <div>
-        <h1>Settings</h1>
-        <p className="muted">
-          {isOwner
-            ? "Staff and what they can open"
-            : "Staff and what they can open. Only the owner can change this."}
-        </p>
-      </div>
-      <StaffSettings staff={staff} canEdit={isOwner} ownId={user.id} />
+      <PageHead
+        title="Settings"
+        detail={isOwner ? undefined : "Only the owner can change most of this."}
+      />
+      <Tabs label="Settings">
+        {(Object.keys(TABS) as TabName[]).map((name) => (
+          <Tab
+            key={name}
+            href={name === "staff" ? routes.settings : routes.settingsTab(name)}
+            active={tab === name}
+          >
+            {TABS[name]}
+          </Tab>
+        ))}
+      </Tabs>
+      {tab === "staff" && <Staff isOwner={isOwner} ownId={user.id} />}
+      {tab === "prices" && <Prices isOwner={isOwner} />}
+      {tab === "templates" && <Templates isOwner={isOwner} />}
+      {tab === "manifests" && <Manifests />}
+      {tab === "company" && <CompanyTab isOwner={isOwner} />}
     </>
   );
+}
+
+async function Staff({ isOwner, ownId }: { isOwner: boolean; ownId: string }) {
+  const { staff } = await apiGet<{ staff: StaffMember[] }>("/staff");
+  return <StaffSettings staff={staff} canEdit={isOwner} ownId={ownId} />;
+}
+
+async function Prices({ isOwner }: { isOwner: boolean }) {
+  const { items } = await apiGet<{ items: PriceItem[] }>("/price-list");
+  return <PriceSettings items={items} canEdit={isOwner} />;
+}
+
+async function Templates({ isOwner }: { isOwner: boolean }) {
+  const [{ templates }, { items }] = await Promise.all([
+    apiGet<{ templates: JobTemplate[] }>("/job-templates"),
+    apiGet<{ items: PriceItem[] }>("/price-list"),
+  ]);
+  return (
+    <TemplateSettings templates={templates} prices={items} canEdit={isOwner} />
+  );
+}
+
+async function CompanyTab({ isOwner }: { isOwner: boolean }) {
+  const company = await apiGet<CompanyDetails>("/company");
+  return <CompanySettings company={company} canEdit={isOwner} />;
+}
+
+async function Manifests() {
+  return <AuthoritySettings {...await apiGet<AuthorityList>("/authorities")} />;
 }

@@ -6,6 +6,7 @@ export type OutgoingEmail = {
   subject: string;
   text: string;
   html: string;
+  attachments?: { filename: string; contentType: string; content: Buffer }[];
 };
 export type OutgoingText = { to: string; text: string };
 
@@ -13,7 +14,14 @@ export type OutgoingText = { to: string; text: string };
 export type Transports = {
   email: ((message: OutgoingEmail) => Promise<void>) | null;
   text: ((message: OutgoingText) => Promise<void>) | null;
+  /** False for an address that belongs to nobody: sample data uses those. */
+  reaches?: (to: string) => boolean;
 };
+
+/** Addresses and numbers that are set aside for examples (RFC 2606, 555-01xx). */
+export const isReachable = (to: string) =>
+  !/(@|\.)(example(\.(com|net|org))?|test|invalid)$/i.test(to) &&
+  !/^\+1\d{3}55501\d{2}$/.test(to);
 
 export function createTransports(
   config: Pick<Config, "smtp" | "twilio">,
@@ -21,6 +29,7 @@ export function createTransports(
   return {
     email: config.smtp && emailBySmtp(config.smtp),
     text: config.twilio && textByTwilio(config.twilio),
+    reaches: isReachable,
   };
 }
 

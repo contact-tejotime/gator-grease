@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { identity, moment } from "./columns.ts";
+import { customers } from "./customers.ts";
 
 /*
  * Module 1: companies, people, logins, numbers, files and messages.
@@ -45,6 +46,10 @@ export const companies = pgTable("companies", {
   paymentInstructions: text("payment_instructions"),
   laborCentsPerHour: integer("labor_cents_per_hour").notNull().default(0),
   fuelCentsPerJob: integer("fuel_cents_per_job").notNull().default(0),
+  /** What the facility charges. $0.18 per gallon is 1800. */
+  disposalCentsPer100Gallons: integer("disposal_cents_per_100_gallons")
+    .notNull()
+    .default(1800),
   /* The rule switches of the Settings page. */
   holdReportUntilPaid: boolean("hold_report_until_paid")
     .notNull()
@@ -85,8 +90,16 @@ export const users = pgTable(
     passwordHash: text("password_hash"),
     status: userStatus("status").notNull().default("invited"),
     lastLoginAt: moment("last_login_at"),
+    /** Portal logins only: the customer whose records they see. */
+    customerId: uuid("customer_id"),
   },
   (table) => [
+    foreignKey({
+      name: "users_customer_fk",
+      columns: [table.companyId, table.customerId],
+      foreignColumns: [customers.companyId, customers.id],
+    }),
+    index("users_customer_idx").on(table.customerId),
     uniqueIndex("users_email_key").on(table.email),
     unique("users_company_id_id_key").on(table.companyId, table.id),
     check(
@@ -254,6 +267,11 @@ export const messages = pgTable(
     error: text("error"),
     /** The person it was sent to, when they have a login. */
     userId: uuid("user_id"),
+    /** Stored files that go with an email. */
+    attachmentFileIds: uuid("attachment_file_ids")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
   },
   (table) => [
     foreignKey({

@@ -15,6 +15,20 @@
       "when": 1798106672135,
       "tag": "0001_rename_user_site",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798107526385,
+      "tag": "0002_customers",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798109151898,
+      "tag": "0003_jobs",
+      "breakpoints": true
     }
   ]
 }

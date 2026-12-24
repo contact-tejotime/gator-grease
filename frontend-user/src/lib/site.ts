@@ -12,6 +12,8 @@ export const PUBLIC_PATHS = [
   "/forgot-password",
   "/reset-password",
   "/invite",
+  // Private links: the secret in the address is the key.
+  "/quote",
 ];
 
 /** The first page after log in. */

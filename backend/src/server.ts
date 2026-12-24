@@ -19,18 +19,20 @@ pool.on("error", (error) =>
 const now = () => new Date();
 const queue = createPgBossQueue(config.databaseUrl, logger);
 const transports = createTransports(config);
+const storage = createLocalStorage(config.uploadDir);
 const messenger = createMessenger({
   db,
   queue,
   transports,
   box: createBox(config.appSecret, "messages"),
+  storage,
   logger,
   now,
 });
 const context: AppContext = {
   config,
   db,
-  storage: createLocalStorage(config.uploadDir),
+  storage,
   messenger,
   logger,
   now,

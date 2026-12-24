@@ -36,9 +36,20 @@ export async function apiGet<T>(path: string): Promise<T> {
   if (response.status === 401) {
     redirect(loginPath((await headers()).get(PATH_HEADER)));
   }
-  if (response.status === 403 || response.status === 404) notFound();
+  // 400: the address of the page holds a value the API does not know.
+  if ([400, 403, 404].includes(response.status)) notFound();
   if (!response.ok) {
     throw new Error(`The API answered ${response.status} for ${path}.`);
+  }
+  return (await response.json()) as T;
+}
+
+/** Reads what a private link opens. Null when the link does not work. */
+export async function apiFind<T>(path: string): Promise<T | null> {
+  const response = await callApi(path);
+  if (response.status === 400 || response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`The API answered ${response.status} for a link.`);
   }
   return (await response.json()) as T;
 }

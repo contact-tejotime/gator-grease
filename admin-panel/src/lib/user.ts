@@ -18,6 +18,15 @@ export function phoneLabel(phone: string): string {
   return us ? `(${us[1]}) ${us[2]}-${us[3]}` : phone;
 }
 
+/** "Ken Wu" is "KW". */
+export const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((word) => word[0] ?? "")
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
 const ROLE_NAMES: Record<Role, string> = {
   owner: "Owner",
   office: "Office",

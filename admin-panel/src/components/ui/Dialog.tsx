@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { cx } from "@/lib/cx";
 
 type DialogProps = {
   title: string;
   onClose: () => void;
+  /** For forms with two columns. */
+  wide?: boolean;
   children: ReactNode;
 };
 
@@ -12,7 +15,7 @@ type DialogProps = {
  * A window over the page. Show it to open it, remove it to close it. The
  * browser keeps the focus inside, and Escape closes it.
  */
-export function Dialog({ title, onClose, children }: DialogProps) {
+export function Dialog({ title, onClose, wide, children }: DialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -25,7 +28,7 @@ export function Dialog({ title, onClose, children }: DialogProps) {
   return (
     <dialog
       ref={ref}
-      className="dialog"
+      className={cx("dialog", wide && "dialog--wide")}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

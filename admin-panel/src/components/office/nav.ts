@@ -18,11 +18,23 @@ export type NavGroup = {
   items: NavItem[];
 };
 
-/**
- * Office sidebar. An area gets its link in the module that builds it: Work,
- * Customers, Compliance and Money follow.
- */
+/** Office sidebar. An area gets its link in the module that builds it. */
 export const officeNav: NavGroup[] = [
+  {
+    label: "Work",
+    items: [{ label: "Jobs", href: routes.jobs, icon: "jobs" }],
+  },
+  {
+    label: "Customers",
+    items: [
+      {
+        label: "Customers",
+        href: routes.customers,
+        icon: "customers",
+        alsoActiveFor: ["/locations"],
+      },
+    ],
+  },
   {
     label: "Admin",
     items: [{ label: "Settings", href: routes.settings, icon: "settings" }],

@@ -35,6 +35,10 @@ export async function logInAs(page: Page, email: string, site = "") {
   expect(answer.status()).toBe(204);
 }
 
+/** A name no other test uses. */
+export const unique = (name: string) =>
+  `${name} ${crypto.randomUUID().slice(0, 6)}`;
+
 export const newEmail = () => `${crypto.randomUUID()}@example.com`;
 
 /*

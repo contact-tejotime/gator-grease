@@ -3,7 +3,9 @@ import type { Database, Executor } from "../db/client.ts";
 import { messages } from "../db/schema/index.ts";
 import type { Box } from "../lib/crypto.ts";
 import type { Logger } from "../lib/logger.ts";
+import { readStored } from "../modules/files/stored.ts";
 import type { JobQueue } from "../queue/queue.ts";
+import type { Storage } from "../storage/storage.ts";
 import { emailHtml, emailText, textMessage, withoutLink } from "./render.ts";
 import type { MessageContent } from "./templates.ts";
 import type { Transports } from "./transports.ts";
@@ -17,6 +19,8 @@ export type SendInput = {
   content: MessageContent;
   /** The login it belongs to, if any. */
   userId?: string;
+  /** Stored files to attach to an email. */
+  attachments?: string[];
 };
 
 type Sealed = { text: string; html?: string };
@@ -31,15 +35,21 @@ export function createMessenger(parts: {
   queue: JobQueue;
   transports: Transports;
   box: Box;
+  storage: Storage;
   logger: Logger;
   now: () => Date;
 }) {
-  const { db, queue, transports, box, logger, now } = parts;
+  const { db, queue, transports, box, storage, logger, now } = parts;
 
   return {
-    async send(executor: Executor, input: SendInput): Promise<void> {
+    async send(
+      executor: Executor,
+      input: SendInput,
+    ): Promise<{ id: string; status: "queued" | "not_configured" }> {
       const { channel, content } = input;
-      const configured = transports[channel] !== null;
+      const configured =
+        transports[channel] !== null &&
+        (transports.reaches?.(input.to) ?? true);
       const text =
         channel === "email" ? emailText(content) : textMessage(content);
       const full: Sealed =
@@ -59,15 +69,21 @@ export function createMessenger(parts: {
           body: withoutLink(text, content),
           sealedBody: configured ? box.seal(JSON.stringify(full)) : null,
           status: configured ? "queued" : "not_configured",
+          attachmentFileIds: input.attachments ?? [],
           createdAt: now(),
         })
         .returning({ id: messages.id });
+      if (!message) throw new Error("The message was not saved.");
 
-      if (configured && message) {
+      if (configured) {
         await queue.send(executor, "deliver-message", {
           messageId: message.id,
         });
       }
+      return {
+        id: message.id,
+        status: configured ? "queued" : "not_configured",
+      };
     },
 
     /** Runs in the background. Throws to be tried again. */
@@ -83,7 +99,18 @@ export function createMessenger(parts: {
         const full = JSON.parse(box.open(message.sealedBody)) as Sealed;
         if (message.channel === "email") {
           if (!transports.email) throw new Error("Email is switched off.");
+          const attachments = [];
+          for (const fileId of message.attachmentFileIds) {
+            const file = await readStored({ db, storage }, fileId);
+            if (!file) continue;
+            attachments.push({
+              filename: file.name,
+              contentType: file.type,
+              content: file.data,
+            });
+          }
           await transports.email({
+            ...(attachments.length > 0 && { attachments }),
             to: message.recipient,
             subject: message.subject ?? "",
             text: full.text,

@@ -6,5 +6,9 @@ export const routes = {
   home: "/",
   account: "/account",
   tech: { today: "/tech" },
-  customer: { portal: "/portal" },
+  customer: {
+    portal: "/portal",
+    quote: (token: string) => `/quote/${token}`,
+    quoteAccepted: (token: string) => `/quote/${token}/accepted`,
+  },
 } as const;

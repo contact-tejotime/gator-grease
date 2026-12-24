@@ -5,6 +5,7 @@ import { findSessionUser } from "../modules/auth/sessions.ts";
 import { limitHandler } from "./limits.ts";
 import type { CurrentUser, Route } from "./route.ts";
 import { readSessionToken, siteOf } from "./session-cookie.ts";
+import { readUpload } from "./upload.ts";
 import { parseInput, parseParams } from "./validation.ts";
 
 /** Stops the server from starting with a route that forgot its access rule. */
@@ -78,6 +79,8 @@ export function mountRoutes(
           params: route.params && parseParams(route.params, request.params),
           query: route.query && parseInput(route.query, request.query),
           body: route.body && parseInput(route.body, request.body ?? {}),
+          file:
+            route.upload && (await readUpload(request, response, route.upload)),
           request,
           response,
         });

@@ -63,6 +63,54 @@ export const emailAddress = z
   .max(254, "This email is too long.")
   .pipe(z.email("Enter an email like name@example.com."));
 
+/** Text that may be left empty. An empty box is stored as null. */
+export const optionalText = (max = 200) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Use at most ${max} characters.`)
+    .nullable()
+    .transform((value) => value || null);
+
+export const requiredText = (message: string, max = 200) =>
+  z.string().trim().min(1, message).max(max, `Use at most ${max} characters.`);
+
+/** An email that may be left empty. */
+export const optionalEmail = z
+  .string()
+  .nullable()
+  .transform((value) => value?.trim() || null)
+  .pipe(emailAddress.nullable());
+
+/** "2026-12-23" */
+export const calendarDate = z.iso.date("Choose a date.");
+/** "13:30" */
+export const clockTime = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Choose a time.");
+
+/** Money in cents. */
+export const cents = z
+  .int("Enter an amount.")
+  .min(-100_000_000, "This amount is too low.")
+  .max(100_000_000, "This amount is too high.");
+export const gallons = z
+  .int("Enter whole gallons.")
+  .min(0, "Enter 0 or more.")
+  .max(100_000, "This is too many gallons.");
+
+/** A yes or no in the address: ?archived=true */
+export const queryFlag = z
+  .enum(["true", "false"])
+  .default("false")
+  .transform((value) => value === "true");
+
+/** Page number of a list, from 1. */
+export const pageNumber = z.coerce.number().int().min(1).max(10_000).default(1);
+
+/** Refuses a change that changes nothing. */
+export const hasChanges = (changes: object) => Object.keys(changes).length > 0;
+
 /**
  * A mobile number as people type it, stored with its country code. Ten digits
  * are read as a US number.

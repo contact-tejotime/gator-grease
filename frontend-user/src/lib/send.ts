@@ -18,6 +18,16 @@ const failure = (code: string, message: string): ApiFailure => ({
   details: {},
 });
 
+/** Reads something from the browser. Null when that did not work. */
+export async function load<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(`/api/v1${path}`);
+    return response.ok ? ((await response.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Saves something from the browser. It never throws: check "ok". */
 export async function send<T = undefined>(
   method: "POST" | "PUT" | "PATCH" | "DELETE",
