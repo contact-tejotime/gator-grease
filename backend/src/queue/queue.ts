@@ -1,0 +1,75 @@
+import { sql } from "drizzle-orm";
+import { fromDrizzle, PgBoss } from "pg-boss";
+import type { Executor } from "../db/client.ts";
+import type { Logger } from "../lib/logger.ts";
+
+/** Work that runs after the request: add a name here, a handler in server.ts. */
+export type JobData = {
+  "deliver-message": { messageId: string };
+  "clean-up": Record<string, never>;
+};
+export type JobName = keyof JobData;
+
+export type JobHandlers = {
+  [N in JobName]: (
+    data: JobData[N],
+    run: { lastTry: boolean },
+  ) => Promise<void>;
+};
+
+export type JobQueue = {
+  /**
+   * Adds a job. Pass the open transaction: the job then exists only if the
+   * change it belongs to was saved.
+   */
+  send<N extends JobName>(
+    executor: Executor,
+    name: N,
+    data: JobData[N],
+  ): Promise<void>;
+};
+
+/** Tries after about 30 s, 1 min, 2 min and 4 min, then gives up. */
+const RETRY = { retryLimit: 4, retryDelay: 30, retryBackoff: true };
+
+/** Runs jobs from PostgreSQL, so nothing is lost when the server restarts. */
+export function createPgBossQueue(databaseUrl: string, logger: Logger) {
+  const boss = new PgBoss({
+    connectionString: databaseUrl,
+    max: 3,
+    application_name: "gator-grease-jobs",
+  });
+  boss.on("error", (error) =>
+    logger.error({ error: error.message }, "job queue error"),
+  );
+
+  return {
+    async send(executor, name, data) {
+      await boss.send(name, data, { db: fromDrizzle(executor, sql) });
+    },
+
+    async start(handlers: JobHandlers): Promise<void> {
+      await boss.start();
+      for (const name of Object.keys(handlers) as JobName[]) {
+        await boss.createQueue(name, RETRY);
+        await boss.updateQueue(name, RETRY);
+        const handler = handlers[name] as JobHandlers["deliver-message"];
+        await boss.work(
+          name,
+          { includeMetadata: true, pollingIntervalSeconds: 2 },
+          async ([job]) => {
+            if (!job) return;
+            await handler(job.data as JobData["deliver-message"], {
+              lastTry: job.retryCount >= job.retryLimit,
+            });
+          },
+        );
+      }
+      await boss.schedule("clean-up", "0 8 * * *", {});
+    },
+
+    async stop(): Promise<void> {
+      await boss.stop({ graceful: true, timeout: 10_000 });
+    },
+  } satisfies JobQueue & Record<string, unknown>;
+}

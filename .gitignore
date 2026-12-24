@@ -1,0 +1,26 @@
+# Secrets: only .env.example files are committed.
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+dist/
+.next/
+out/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Uploaded photos and documents (UPLOAD_DIR on a developer machine)
+uploads/
+
+# Tests
+coverage/
+test-results/
+playwright-report/
+
+# Misc
+*.log
+.DS_Store
+*.pem

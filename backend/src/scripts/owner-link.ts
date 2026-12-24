@@ -1,0 +1,90 @@
+import { eq } from "drizzle-orm";
+import { parseArgs } from "node:util";
+import { loadConfig } from "../config.ts";
+import { createDatabase } from "../db/client.ts";
+import { companies, userRoles, users } from "../db/schema/index.ts";
+import { emailAddress, personName } from "../http/validation.ts";
+import {
+  createLink,
+  OWNER_RESET_HOURS,
+} from "../modules/auth/password-links.ts";
+import { initialsOf } from "../modules/staff/service.ts";
+
+/*
+ * Prints a link that lets an owner choose a password. Run it on the server:
+ *
+ *   first start, empty database (creates the company and its owner):
+ *     node dist/scripts/owner-link.js --email you@company.com --name "Your Name" --company "Company"
+ *   later, when an owner is locked out:
+ *     node dist/scripts/owner-link.js --email you@company.com
+ */
+const { values } = parseArgs({
+  options: {
+    email: { type: "string" },
+    name: { type: "string" },
+    company: { type: "string" },
+  },
+});
+const email = emailAddress.parse(values.email ?? "");
+const config = loadConfig();
+const { db, pool } = createDatabase(config.databaseUrl, 2);
+
+try {
+  const url = await db.transaction(async (tx) => {
+    let [user] = await tx.select().from(users).where(eq(users.email, email));
+
+    if (!user) {
+      const existing = await tx.select({ id: companies.id }).from(companies);
+      if (existing.length > 0) {
+        throw new Error("No login has this email. Ask an owner for an invite.");
+      }
+      if (!values.name || !values.company) {
+        throw new Error("The database is empty: add --name and --company.");
+      }
+      const name = personName.parse(values.name);
+      const [company] = await tx
+        .insert(companies)
+        .values({ name: personName.parse(values.company) })
+        .returning();
+      if (!company) throw new Error("The company was not saved.");
+      [user] = await tx
+        .insert(users)
+        .values({
+          companyId: company.id,
+          name,
+          initials: initialsOf(name),
+          email,
+        })
+        .returning();
+      if (!user) throw new Error("The owner was not saved.");
+      await tx
+        .insert(userRoles)
+        .values({ companyId: company.id, userId: user.id, role: "owner" });
+    }
+
+    const roles = await tx
+      .select({ role: userRoles.role })
+      .from(userRoles)
+      .where(eq(userRoles.userId, user.id));
+    if (!roles.some(({ role }) => role === "owner")) {
+      throw new Error("This login is not an owner.");
+    }
+    if (user.status === "revoked") {
+      throw new Error("This owner's access was revoked by another owner.");
+    }
+
+    return createLink(
+      { config, now: () => new Date() },
+      tx,
+      user,
+      user.status === "invited" ? "invite" : "reset",
+      "admin",
+      OWNER_RESET_HOURS,
+    );
+  });
+  console.log(
+    `Open this link within ${OWNER_RESET_HOURS} hours. It works once:\n${url}`,
+  );
+} finally {
+  await pool.end();
+}

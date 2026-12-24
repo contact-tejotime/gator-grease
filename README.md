@@ -1,0 +1,87 @@
+# Gator Grease CRM
+
+Management system for a grease trap cleaning company: office, technicians and customers.
+
+| Folder | What it is | Port |
+| --- | --- | --- |
+| `backend` | REST API: Node.js, Express, PostgreSQL | 4000 |
+| `admin-panel` | Site for the owner and office staff: Next.js | 3000 |
+| `frontend-userside` | Site for technicians and customers: Next.js | 3001 |
+| `docs` | Requirements and the design prototype | |
+
+The browser only talks to the two sites. Each site passes `/api` on to the backend.
+
+## Run it on your computer
+
+You need Node.js 22.18 or newer and PostgreSQL with two empty databases, `gator_grease` and `gator_grease_test`.
+
+1. In each of the three folders, copy `.env.example` to `.env` and fill it in.
+2. In each of the three folders, run `npm install`.
+3. In `backend`, create the tables and add sample data:
+
+   ```
+   npm run db:migrate
+   npm run db:seed
+   ```
+
+4. Run `npm run dev` in each of the three folders.
+
+The sample logins all use the `SEED_PASSWORD` from `backend/.env`:
+
+| Email | Role | Site |
+| --- | --- | --- |
+| mitul@example.com | Owner | http://localhost:3000 |
+| drashya@example.com | Office and technician | both |
+| luis@example.com | Technician | http://localhost:3001 |
+| maria@example.com | Customer | http://localhost:3001 |
+
+## Tests
+
+| Command | Folder | What it checks |
+| --- | --- | --- |
+| `npm test` | `backend` | Every API route. Empties `gator_grease_test` first. |
+| `npm run e2e` | `admin-panel`, `frontend-userside` | The pages in Chrome at 360px and 1280px |
+| `npm run lint`, `npm run typecheck` | all three | Code rules and types |
+
+Before `npm run e2e`, run `npm run build` in both sites. Run one test command at a time: they share the test database.
+
+## Change the database
+
+Edit `backend/src/db/schema`, run `npm run db:generate`, check the new SQL file in `backend/drizzle`, then run `npm run db:migrate`. Never edit a migration that has already run on a server.
+
+## Deploy on Coolify
+
+Create a PostgreSQL database, then one application per folder. For each application, set the base directory to the folder and the build pack to Dockerfile. Each image has its own health check at `/healthz`.
+
+**Backend**
+
+- Set every variable from `backend/.env.example` except `TEST_DATABASE_URL` and `SEED_PASSWORD`.
+- `NODE_ENV` is `production`. `ADMIN_URL` and `USERSIDE_URL` are the public https addresses of the two sites.
+- Create a new `APP_SECRET`. Do not reuse the one from your computer.
+- Add a persistent volume at `/data/uploads` and set `UPLOAD_DIR` to that path.
+- It needs no public address. The two sites reach it over the internal network.
+- Migrations run on every start, before the API opens.
+
+**Admin panel and user side**
+
+- Set `BACKEND_URL` to the internal address of the backend, for example `http://<container name>:4000`.
+- The port is 3000 in both.
+- Use https. Logins do not work over plain http in production.
+
+**First owner**
+
+The database starts empty. In the terminal of the backend container, run:
+
+```
+node dist/scripts/owner-link.js --email you@example.com --name "Your Name" --company "Gator Grease"
+```
+
+It prints a link to choose a password. If an owner is ever locked out, run it again with only `--email`.
+
+**Backups**
+
+Back up the database and the uploads volume. Signed manifests live in the volume and must be kept for at least a year.
+
+## Email and text messages
+
+Both are off until their keys are set in the backend: `SMTP_HOST` and `MAIL_FROM` for email, the three `TWILIO_` values for texts. While they are off, nothing is sent, no error shows, and staff copy the link from the page instead.

@@ -1,0 +1,42 @@
+import type { IconName } from "@/components/ui";
+import { routes } from "@/lib/routes";
+
+export type NavItem = {
+  label: string;
+  href: string;
+  icon: IconName;
+  /** Number shown at the end of the row: things waiting in that area. */
+  count?: number;
+  /** Only active on the exact path, not on pages below it. */
+  exact?: boolean;
+  /** Other path prefixes that keep this item active. */
+  alsoActiveFor?: string[];
+};
+
+export type NavGroup = {
+  label: string;
+  items: NavItem[];
+};
+
+/**
+ * Office sidebar. An area gets its link in the module that builds it: Work,
+ * Customers, Compliance and Money follow.
+ */
+export const officeNav: NavGroup[] = [
+  {
+    label: "Admin",
+    items: [{ label: "Settings", href: routes.settings, icon: "settings" }],
+  },
+];
+
+export function isNavItemActive(
+  item: NavItem,
+  pathname: string | null,
+): boolean {
+  if (!pathname) return false;
+  if (item.exact) return pathname === item.href;
+  const prefixes = [item.href, ...(item.alsoActiveFor ?? [])];
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}

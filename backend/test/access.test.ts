@@ -1,0 +1,133 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import { routes } from "../src/app.ts";
+import { access, route, type Route } from "../src/http/route.ts";
+import { homeSite, ROLES, type Role } from "../src/lib/roles.ts";
+import { createTestApp, type TestUser } from "./helpers.ts";
+
+/*
+ * Tries every route of the API with every role. A new route is covered as
+ * soon as it exists.
+ */
+
+const test = await createTestApp();
+const people = {} as Record<Role, TestUser>;
+
+/** An address with made-up ids: enough to get past the router. */
+const sampleUrl = (path: string) =>
+  path.replaceAll(/:\w+/g, "00000000-0000-4000-8000-000000000000");
+
+beforeAll(async () => {
+  const company = await test.createCompany();
+  for (const role of ROLES) {
+    people[role] = await test.createUser(company.id, [role]);
+  }
+});
+
+const guarded = routes.flatMap((item) =>
+  item.access.kind === "roles" ? [{ ...item, roles: item.access.roles }] : [],
+);
+
+describe.each(guarded)("$method $path", ({ method, path, roles }) => {
+  it("refuses a visitor without a login", async () => {
+    for (const site of ["admin", "userside", null] as const) {
+      const answer = await test.guest(site)(method, sampleUrl(path));
+      expect(answer.status).toBe(401);
+    }
+  });
+
+  it.each([...ROLES])("treats %s as declared", async (role) => {
+    const call = await test.as(people[role]);
+    const answer = await call(method, sampleUrl(path));
+    if (roles.includes(role)) {
+      expect([401, 403]).not.toContain(answer.status);
+    } else {
+      expect(answer.status).toBe(403);
+    }
+  });
+});
+
+describe("route rules", () => {
+  it("lists only the routes that are meant to be open", () => {
+    const open = routes
+      .filter((item) => item.access.kind !== "roles")
+      .map((item) => `${item.access.kind} ${item.method} ${item.path}`);
+    expect(open).toEqual([
+      "public post /auth/login",
+      "public post /auth/forgot-password",
+      "public post /auth/check-link",
+      "public post /auth/accept-invite",
+      "public post /auth/reset-password",
+    ]);
+  });
+
+  it("gives every role what the approved plan says", () => {
+    const table = routes.flatMap((item) =>
+      item.access.kind === "roles"
+        ? [`${item.method} ${item.path}: ${item.access.roles.join(", ")}`]
+        : [],
+    );
+    const everyone = "owner, office, technician, customer";
+    expect(table).toEqual([
+      `get /auth/me: ${everyone}`,
+      `post /auth/logout: ${everyone}`,
+      `post /auth/change-password: ${everyone}`,
+      "get /staff: owner, office",
+      "post /staff: owner",
+      "patch /staff/:id: owner",
+      "post /staff/:id/resend-invite: owner",
+      "post /staff/:id/reset-link: owner",
+      "post /staff/:id/revoke: owner",
+      "post /staff/:id/restore: owner",
+      `get /files/:id: ${everyone}`,
+    ]);
+  });
+
+  const good = route({
+    method: "get",
+    path: "/things",
+    access: access.roles("owner"),
+    handler: () => Promise.resolve({}),
+  });
+
+  it("does not start with a route that has no access rule", async () => {
+    const forgotten = { ...good, access: undefined } as unknown as Route;
+    await expect(createTestApp({ routes: [forgotten] })).rejects.toThrow(
+      "GET /things does not say who may call it.",
+    );
+  });
+
+  it("does not start with a role list that is empty", async () => {
+    const empty: Route = { ...good, access: { kind: "roles", roles: [] } };
+    await expect(createTestApp({ routes: [empty] })).rejects.toThrow(
+      "does not say who may call it",
+    );
+  });
+
+  it("does not start when one address is defined twice", async () => {
+    await expect(createTestApp({ routes: [good, good] })).rejects.toThrow(
+      "defined twice",
+    );
+  });
+});
+
+describe("two sites", () => {
+  it("does not accept a phone login on the office site", async () => {
+    const both = await test.createUser(people.owner.companyId, [
+      "office",
+      "technician",
+    ]);
+    expect(homeSite(both.roles)).toBe("admin");
+
+    const phone = await test.as(both, "userside");
+    expect((await phone("get", "/auth/me")).body).toMatchObject({
+      roles: ["technician"],
+    });
+    expect((await phone("get", "/staff")).status).toBe(403);
+
+    const office = await test.as(both, "admin");
+    expect((await office("get", "/auth/me")).body).toMatchObject({
+      roles: ["office"],
+    });
+    expect((await office("get", "/staff")).status).toBe(200);
+  });
+});

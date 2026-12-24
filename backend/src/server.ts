@@ -1,0 +1,69 @@
+import { createApp } from "./app.ts";
+import { loadConfig } from "./config.ts";
+import type { AppContext } from "./context.ts";
+import { createDatabase } from "./db/client.ts";
+import { createBox } from "./lib/crypto.ts";
+import { createLogger } from "./lib/logger.ts";
+import { createMessenger } from "./messages/messenger.ts";
+import { createTransports } from "./messages/transports.ts";
+import { removeExpiredLogins } from "./modules/auth/sessions.ts";
+import { createPgBossQueue } from "./queue/queue.ts";
+import { createLocalStorage } from "./storage/local.ts";
+
+const config = loadConfig();
+const logger = createLogger(config.logLevel);
+const { db, pool } = createDatabase(config.databaseUrl);
+pool.on("error", (error) =>
+  logger.error({ error: error.message }, "database connection lost"),
+);
+const now = () => new Date();
+const queue = createPgBossQueue(config.databaseUrl, logger);
+const transports = createTransports(config);
+const messenger = createMessenger({
+  db,
+  queue,
+  transports,
+  box: createBox(config.appSecret, "messages"),
+  logger,
+  now,
+});
+const context: AppContext = {
+  config,
+  db,
+  storage: createLocalStorage(config.uploadDir),
+  messenger,
+  logger,
+  now,
+};
+
+const app = createApp(context);
+await queue.start({
+  "deliver-message": ({ messageId }, { lastTry }) =>
+    messenger.deliver(messageId, lastTry),
+  "clean-up": () => removeExpiredLogins(context),
+});
+const server = app.listen(config.port, () => {
+  logger.info(
+    {
+      port: config.port,
+      email: transports.email ? "on" : "off",
+      texts: transports.text ? "on" : "off",
+    },
+    "API is ready",
+  );
+});
+
+/** Coolify stops the old container on every deploy: finish what is running. */
+let stopping = false;
+async function stop(): Promise<void> {
+  if (stopping) return;
+  stopping = true;
+  logger.info("stopping");
+  setTimeout(() => process.exit(1), 15_000).unref();
+  await new Promise((resolve) => server.close(resolve));
+  await queue.stop();
+  await pool.end();
+  process.exit(0);
+}
+process.on("SIGTERM", () => void stop());
+process.on("SIGINT", () => void stop());

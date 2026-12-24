@@ -1,0 +1,123 @@
+import { z } from "zod";
+
+/** Reads every setting from the environment once, and fails early with a clear list. */
+
+/** An empty line in .env ("SMTP_HOST=") means "not set". */
+const optional = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined);
+
+const url = z
+  .url({ protocol: /^https?$/ })
+  .transform((value) => value.replace(/\/+$/, ""));
+
+const environment = z
+  .object({
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
+    PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+    LOG_LEVEL: z
+      .enum(["fatal", "error", "warn", "info", "debug", "trace", "silent"])
+      .default("info"),
+    DATABASE_URL: z
+      .string()
+      .regex(/^postgres(ql)?:\/\//, "must start with postgresql://"),
+    APP_SECRET: z.string().min(32, "must be at least 32 characters"),
+    ADMIN_URL: url,
+    USERSIDE_URL: url,
+    TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(1),
+    SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    UPLOAD_DIR: z.string().trim().min(1),
+    SMTP_HOST: optional,
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+    SMTP_USER: optional,
+    SMTP_PASSWORD: optional,
+    MAIL_FROM: optional,
+    TWILIO_ACCOUNT_SID: optional,
+    TWILIO_AUTH_TOKEN: optional,
+    TWILIO_FROM: optional,
+  })
+  .superRefine((env, context) => {
+    if (env.SMTP_HOST && !env.MAIL_FROM) {
+      context.addIssue({
+        code: "custom",
+        path: ["MAIL_FROM"],
+        message: "is needed when SMTP_HOST is set",
+      });
+    }
+    if (env.TWILIO_ACCOUNT_SID && !(env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM)) {
+      context.addIssue({
+        code: "custom",
+        path: ["TWILIO_AUTH_TOKEN"],
+        message: "and TWILIO_FROM are needed when TWILIO_ACCOUNT_SID is set",
+      });
+    }
+  });
+
+export type Config = {
+  env: "development" | "test" | "production";
+  port: number;
+  logLevel: string;
+  databaseUrl: string;
+  appSecret: string;
+  adminUrl: string;
+  usersideUrl: string;
+  trustProxy: number;
+  sessionDays: number;
+  uploadDir: string;
+  /** Null when email is switched off. */
+  smtp: {
+    host: string;
+    port: number;
+    user?: string;
+    password?: string;
+    from: string;
+  } | null;
+  /** Null when text messages are switched off. */
+  twilio: { accountSid: string; authToken: string; from: string } | null;
+};
+
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+  const parsed = environment.safeParse(source);
+  if (!parsed.success) {
+    // Names and reasons only: the values can be secrets.
+    const lines = parsed.error.issues.map(
+      (issue) => `  ${issue.path.join(".")} ${issue.message}`,
+    );
+    throw new Error(`Settings are missing or wrong:\n${lines.join("\n")}`);
+  }
+  const env = parsed.data;
+  return {
+    env: env.NODE_ENV,
+    port: env.PORT,
+    logLevel: env.LOG_LEVEL,
+    databaseUrl: env.DATABASE_URL,
+    appSecret: env.APP_SECRET,
+    adminUrl: env.ADMIN_URL,
+    usersideUrl: env.USERSIDE_URL,
+    trustProxy: env.TRUST_PROXY,
+    sessionDays: env.SESSION_DAYS,
+    uploadDir: env.UPLOAD_DIR,
+    smtp:
+      env.SMTP_HOST && env.MAIL_FROM
+        ? {
+            host: env.SMTP_HOST,
+            port: env.SMTP_PORT,
+            user: env.SMTP_USER,
+            password: env.SMTP_PASSWORD,
+            from: env.MAIL_FROM,
+          }
+        : null,
+    twilio:
+      env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM
+        ? {
+            accountSid: env.TWILIO_ACCOUNT_SID,
+            authToken: env.TWILIO_AUTH_TOKEN,
+            from: env.TWILIO_FROM,
+          }
+        : null,
+  };
+}
