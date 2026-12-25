@@ -2,15 +2,17 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { Icon } from "@/components/ui";
 import { cx } from "@/lib/cx";
-import { isNavItemActive, officeNav } from "./nav";
+import { isNavItemActive, officeNav, type NavCounts } from "./nav";
 
 type SidebarNavListProps = {
   /** Current path, or null while it is not known yet. */
   pathname: string | null;
+  /** Things waiting in each area, once the API has answered. */
+  counts?: NavCounts | null;
 };
 
 /** The grouped links of the office sidebar. */
-export function SidebarNavList({ pathname }: SidebarNavListProps) {
+export function SidebarNavList({ pathname, counts }: SidebarNavListProps) {
   return (
     <>
       {officeNav.map((group) => (
@@ -18,6 +20,7 @@ export function SidebarNavList({ pathname }: SidebarNavListProps) {
           <div className="sidebar__label">{group.label}</div>
           {group.items.map((item) => {
             const active = isNavItemActive(item, pathname);
+            const count = item.count && counts ? counts[item.count] : 0;
             return (
               <Link
                 key={item.href}
@@ -27,9 +30,14 @@ export function SidebarNavList({ pathname }: SidebarNavListProps) {
               >
                 <Icon name={item.icon} />
                 <span>{item.label}</span>
-                {item.count ? (
-                  <span className="sidebar__count">{item.count}</span>
-                ) : null}
+                {count > 0 && (
+                  <span
+                    className="sidebar__count"
+                    aria-label={`${count} waiting`}
+                  >
+                    {count}
+                  </span>
+                )}
               </Link>
             );
           })}

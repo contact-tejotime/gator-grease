@@ -228,7 +228,7 @@ export async function listHandedBack(executor: Executor, companyId: string) {
 }
 
 /** Contract visits due within two weeks that have no job yet. */
-async function countDueContracts(
+export async function countDueContracts(
   executor: Executor,
   companyId: string,
   today: DateString,

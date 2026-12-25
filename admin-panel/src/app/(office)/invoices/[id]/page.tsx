@@ -25,6 +25,7 @@ import {
   type InvoiceRecord,
 } from "@/lib/invoices";
 import type { PriceItem } from "@/lib/jobs";
+import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "Invoice" };
@@ -45,8 +46,13 @@ const REPORT_WORDS = {
   sent: "Released",
 } as const;
 
-async function InvoiceContent({ params }: PageProps<"/invoices/[id]">) {
+async function InvoiceContent({
+  params,
+  searchParams,
+}: PageProps<"/invoices/[id]">) {
   const { id } = await params;
+  // The dashboard's "Send reminder" opens the dialog with the addresses.
+  const remind = one((await searchParams).remind) === "1";
   const record = await apiGet<InvoiceRecord>(
     `/invoices/${encodeURIComponent(id)}`,
   );
@@ -81,7 +87,9 @@ async function InvoiceContent({ params }: PageProps<"/invoices/[id]">) {
         <a className="btn btn--secondary" href={routes.invoicePdf(invoice.id)}>
           {draft ? "Preview PDF" : "Download PDF"}
         </a>
-        {((draft && ready) || open) && <SendInvoice record={record} />}
+        {((draft && ready) || open) && (
+          <SendInvoice record={record} openNow={remind && open} />
+        )}
         {((draft && ready) || open) && <RecordPayment record={record} />}
       </PageHead>
 

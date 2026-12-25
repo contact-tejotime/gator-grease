@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { signaturePicture, ticketPhoto } from "../src/db/sample/pictures.ts";
+import { SYSTEM_KEYS } from "../src/modules/reports/questions.ts";
 import type { TestApp } from "./helpers.ts";
 
 type Call = Awaited<ReturnType<TestApp["as"]>>;
@@ -87,4 +89,75 @@ export async function addPlace(office: Call, gallons: number[], extra = {}) {
     }),
   );
   return { customerId, locationId, name };
+}
+
+/**
+ * The technician fills in the report with these gallons in trap 1, both
+ * sign, and the job is completed: the invoice goes out, the gallons go on
+ * the truck and the manifest waits for the disposal run.
+ */
+export async function finishVisit(
+  phone: Call,
+  jobId: string,
+  input: { gallons: number; today: string; customer?: string },
+) {
+  const report = (await phone("get", `/tech/jobs/${jobId}/report`)).body as {
+    questions: {
+      id: string;
+      key: string;
+      type: string;
+      choices: string[];
+    }[];
+  };
+  for (const question of report.questions) {
+    let value: unknown = null;
+    if (question.key === SYSTEM_KEYS.trap1Gallons) value = input.gallons;
+    else if (question.key === SYSTEM_KEYS.otherTrapsGallons) value = null;
+    else if (question.key === SYSTEM_KEYS.trapCondition) value = "Good.";
+    else if (question.key === SYSTEM_KEYS.customerName) {
+      value = input.customer ?? "Ken Wu";
+    } else if (question.key === SYSTEM_KEYS.serviceResult) value = "Completed";
+    else if (question.type === "date") value = input.today;
+    else if (question.type === "text") value = "Luis Ramos";
+    else if (question.type === "long_text") value = "All good.";
+    else if (question.type === "number") value = 4;
+    else if (question.type === "multiple_choice") value = question.choices;
+    else if (question.type === "single_choice") value = question.choices[0];
+    else if (question.type === "photo") {
+      await phone(
+        "post",
+        `/tech/jobs/${jobId}/photos?questionId=${question.id}`,
+      )
+        .set("content-type", "image/png")
+        .send(ticketPhoto(2))
+        .expect(201);
+    }
+    if (value === null) continue;
+    await phone("put", `/tech/jobs/${jobId}/report/answers/${question.id}`, {
+      value,
+    }).expect(200);
+  }
+  for (const stage of ["before", "after"]) {
+    await phone("put", `/tech/jobs/${jobId}/damage-notes/${stage}`, {
+      damageSeen: false,
+    }).expect(200);
+  }
+  for (const [role, name] of [
+    ["hauler", "Luis Ramos"],
+    ["customer", input.customer ?? "Ken Wu"],
+  ] as const) {
+    await phone(
+      "put",
+      `/tech/jobs/${jobId}/signatures/${role}?name=${encodeURIComponent(name)}`,
+    )
+      .set("content-type", "image/png")
+      .send(signaturePicture(2))
+      .expect(200);
+  }
+  const done = await phone("post", `/tech/jobs/${jobId}/complete`, {
+    openForBusiness: true,
+  });
+  if (done.status !== 200) {
+    throw new Error(`Not completed: ${JSON.stringify(done.body)}`);
+  }
 }

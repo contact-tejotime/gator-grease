@@ -5,13 +5,16 @@ export type NavItem = {
   label: string;
   href: string;
   icon: IconName;
-  /** Number shown at the end of the row: things waiting in that area. */
-  count?: number;
+  /** Which of the API's counts shows at the end of the row: things waiting there. */
+  count?: keyof NavCounts;
   /** Only active on the exact path, not on pages below it. */
   exact?: boolean;
   /** Other path prefixes that keep this item active. */
   alsoActiveFor?: string[];
 };
+
+/** From the API: new portal requests, jobs to book, manifests to send. */
+export type NavCounts = { jobs: number; dispatch: number; loads: number };
 
 export type NavGroup = {
   label: string;
@@ -23,8 +26,14 @@ export const officeNav: NavGroup[] = [
   {
     label: "Work",
     items: [
-      { label: "Jobs", href: routes.jobs, icon: "jobs" },
-      { label: "Dispatch", href: routes.dispatch, icon: "calendar" },
+      { label: "Dashboard", href: routes.home, icon: "home", exact: true },
+      { label: "Jobs", href: routes.jobs, icon: "jobs", count: "jobs" },
+      {
+        label: "Dispatch",
+        href: routes.dispatch,
+        icon: "calendar",
+        count: "dispatch",
+      },
       { label: "Contracts", href: routes.contracts, icon: "repeat" },
     ],
   },
@@ -47,13 +56,17 @@ export const officeNav: NavGroup[] = [
         href: routes.loads,
         icon: "truck",
         alsoActiveFor: ["/manifests"],
+        count: "loads",
       },
       { label: "Forms", href: routes.forms, icon: "form" },
     ],
   },
   {
     label: "Money",
-    items: [{ label: "Invoices", href: routes.invoices, icon: "invoice" }],
+    items: [
+      { label: "Invoices", href: routes.invoices, icon: "invoice" },
+      { label: "Reports", href: routes.reports, icon: "chart" },
+    ],
   },
   {
     label: "Admin",

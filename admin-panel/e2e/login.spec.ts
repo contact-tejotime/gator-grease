@@ -36,7 +36,7 @@ test("a visitor logs in and lands on the page they asked for", async ({
   await expectGoodLayout(page, "account");
 
   await page.goto("/login");
-  await expect(page).toHaveURL("/settings");
+  await expect(page).toHaveURL("/");
 });
 
 test("a technician is sent to the other site", async ({ page }) => {
@@ -60,7 +60,7 @@ test("a link never leads to another web site", async ({ page }) => {
     await emailIn(page).fill("mitul@example.com");
     await page.getByLabel("Password").fill(PASSWORD);
     await page.getByRole("button", { name: "Log in" }).click();
-    await expect(page).toHaveURL("/settings");
+    await expect(page).toHaveURL("/");
     await page.context().clearCookies();
   }
 });

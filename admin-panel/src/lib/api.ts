@@ -54,6 +54,12 @@ export async function apiFind<T>(path: string): Promise<T | null> {
   return (await response.json()) as T;
 }
 
+/** Reads something a page can do without: null when the API says no. */
+export async function apiOptional<T>(path: string): Promise<T | null> {
+  const response = await callApi(path);
+  return response.ok ? ((await response.json()) as T) : null;
+}
+
 /** The signed-in person. Asked once per page, however many parts need it. */
 export const getCurrentUser = cache(() => apiGet<CurrentUser>("/auth/me"));
 

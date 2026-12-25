@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { Avatar } from "@/components/ui";
-import { getCurrentUser } from "@/lib/api";
+import { apiOptional, getCurrentUser } from "@/lib/api";
 import { routes } from "@/lib/routes";
 import { roleLabel } from "@/lib/user";
+import type { NavCounts } from "./nav";
 import { SidebarNav } from "./SidebarNav";
 import { SidebarNavList } from "./SidebarNavList";
 
@@ -18,13 +19,18 @@ export function Sidebar() {
       {/* usePathname waits for the URL on pages whose id is not known at
           build time. Until then the links show without a highlight. */}
       <Suspense fallback={<SidebarNavList pathname={null} />}>
-        <SidebarNav />
+        <CountedNav />
       </Suspense>
       <Suspense fallback={null}>
         <SidebarUser />
       </Suspense>
     </nav>
   );
+}
+
+/** The links, with the counts of what waits in each area. */
+async function CountedNav() {
+  return <SidebarNav counts={await apiOptional<NavCounts>("/nav-counts")} />;
 }
 
 async function SidebarUser() {

@@ -56,9 +56,18 @@ function deliveryWords(sent: Delivery[]): {
  * it does is fixed when the dialog opens: once sent, the draft becomes an
  * invoice to remind about, and the answer stays on the screen.
  */
-export function SendInvoice({ record }: { record: InvoiceRecord }) {
+export function SendInvoice({
+  record,
+  openNow = false,
+}: {
+  record: InvoiceRecord;
+  /** Opens "Send reminder" at once: the dashboard sent the office here. */
+  openNow?: boolean;
+}) {
   const router = useRouter();
-  const [mode, setMode] = useState<"send" | "remind" | null>(null);
+  const [mode, setMode] = useState<"send" | "remind" | null>(
+    openNow && record.invoice.status !== "draft" ? "remind" : null,
+  );
   const [result, setResult] = useState<ReturnType<typeof deliveryWords> | null>(
     null,
   );
@@ -66,6 +75,8 @@ export function SendInvoice({ record }: { record: InvoiceRecord }) {
   const close = () => {
     setMode(null);
     setResult(null);
+    // Back to the plain address, so a reload does not open it again.
+    if (openNow) router.replace(`/invoices/${invoice.id}`, { scroll: false });
   };
   const now = invoice.status === "draft" ? "send" : "remind";
   const reminder = (mode ?? now) === "remind";

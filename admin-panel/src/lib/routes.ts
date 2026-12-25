@@ -3,6 +3,22 @@
  */
 export const routes = {
   home: "/",
+  dashboard: (period: string) =>
+    period === "today" ? "/" : `/?period=${period}`,
+  reports: "/reports",
+  /** One report over some days: a preset, or a first and last day. */
+  report: (name: string, query: Record<string, string | null> = {}) => {
+    const params = new URLSearchParams();
+    if (name !== "revenue") params.set("report", name);
+    for (const [key, value] of Object.entries(query)) {
+      if (value) params.set(key, value);
+    }
+    const text = params.toString();
+    return text ? `/reports?${text}` : "/reports";
+  },
+  /** The CSV file of a report, through the API proxy. */
+  reportCsv: (name: string, rangeQuery: string) =>
+    `/api/v1/reports/${name}.csv${rangeQuery}`,
   account: "/account",
   settings: "/settings",
   settingsTab: (tab: string) => `/settings?tab=${tab}`,
@@ -27,6 +43,7 @@ export const routes = {
   contract: (id: string) => `/contracts/${id}`,
 
   jobs: "/jobs",
+  jobsView: (view: string) => `/jobs?view=${view}`,
   newJob: "/jobs/new",
   newJobFor: (customerId: string) => `/jobs/new?customer=${customerId}`,
   jobsOf: (customerId: string) => `/jobs?period=all&customer=${customerId}`,
@@ -47,6 +64,8 @@ export const routes = {
   newInvoice: "/invoices/new",
   newInvoiceFor: (customerId: string) => `/invoices/new?customer=${customerId}`,
   invoice: (id: string) => `/invoices/${id}`,
+  /** The invoice with "Send reminder" open, its addresses filled in. */
+  invoiceReminder: (id: string) => `/invoices/${id}?remind=1`,
   invoicePdf: (id: string) => `/api/v1/invoices/${id}/pdf`,
 
   loads: "/loads",

@@ -103,6 +103,9 @@ test("the owner changes a person and makes a password link", async ({
   await desk.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
   await desk.getByLabel("New password again").fill(NEW_PASSWORD);
   await desk.getByRole("button", { name: "Save and log in" }).click();
+  // A new login opens on the dashboard.
+  await expect(desk.getByRole("heading", { level: 1 })).toHaveText(/, Kim$/);
+  await desk.goto(`${OFFICE_SITE}/settings`);
   await expect(desk.getByRole("heading", { name: "Settings" })).toBeVisible();
   // Office staff see the list, without any way to change it.
   await expect(rowOf(desk, "Luis Ramos")).toBeVisible();
@@ -136,7 +139,7 @@ test("the owner changes a person and makes a password link", async ({
   await desk.getByLabel("New password", { exact: true }).fill(PASSWORD);
   await desk.getByLabel("New password again").fill(PASSWORD);
   await desk.getByRole("button", { name: "Save and log in" }).click();
-  await expect(desk).toHaveURL(`${OFFICE_SITE}/settings`);
+  await expect(desk).toHaveURL(`${OFFICE_SITE}/`);
   await desk.context().close();
 
   await logInAs(page, email);

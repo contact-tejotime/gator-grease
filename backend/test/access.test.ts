@@ -286,6 +286,15 @@ describe("route rules", () => {
         "post /service-requests/:id/close",
         "post /customers/:id/view-as",
       ].map((name) => `${name}: owner, office`),
+      // The dashboard, the sidebar counts and the owner's reports.
+      ...[
+        "get /dashboard",
+        "get /dashboard/needs-you",
+        "get /nav-counts",
+        ...["revenue", "gallons", "technicians", "receivables"].flatMap(
+          (name) => [`get /reports/${name}`, `get /reports/${name}.csv`],
+        ),
+      ].map((name) => `${name}: owner, office`),
     ]);
   });
 
