@@ -4,7 +4,8 @@ import { LocationForm } from "@/components/customers/LocationForm";
 import { PageHead, PageSkeleton } from "@/components/ui";
 import { apiGet } from "@/lib/api";
 import type { CustomerRecord } from "@/lib/customers";
-import { routes } from "@/lib/routes";
+import { one } from "@/lib/query";
+import { addedFor, routes } from "@/lib/routes";
 
 export const metadata: Metadata = { title: "New location" };
 
@@ -18,8 +19,10 @@ export default function NewLocationPage(props: Props) {
   );
 }
 
-async function NewLocation({ params }: Props) {
+async function NewLocation({ params, searchParams }: Props) {
   const { id } = await params;
+  // Added from a new contract: saving goes on to the contract.
+  const then = addedFor(one((await searchParams).then));
   const { customer } = await apiGet<CustomerRecord>(`/customers/${id}`);
   return (
     <>
@@ -29,10 +32,14 @@ async function NewLocation({ params }: Props) {
           { label: "Customers", href: routes.customers },
           { label: customer.name, href: routes.customer(id) },
         ]}
-        detail="The kitchen, its traps, and how the technician gets in."
+        detail={
+          then === "contract"
+            ? "The kitchen, its traps, and how the technician gets in. Then the contract."
+            : "The kitchen, its traps, and how the technician gets in."
+        }
       />
       <div className="card form-card">
-        <LocationForm customerId={id} />
+        <LocationForm customerId={id} then={then} />
       </div>
     </>
   );

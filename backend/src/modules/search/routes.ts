@@ -1,4 +1,13 @@
-import { and, asc, desc, eq, ilike, isNull, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  isNull,
+  or,
+  type AnyColumn,
+} from "drizzle-orm";
 import { z } from "zod";
 import type { AppContext } from "../../context.ts";
 import { customers, jobs, locations } from "../../db/schema/index.ts";
@@ -17,12 +26,36 @@ const PER_KIND = 8;
 /** Finds text anywhere, with % and _ taken as they are typed. */
 const anywhere = (text: string) => `%${text.replace(/[\\%_]/g, "\\$&")}%`;
 
+/** Only the first words of a long search count; the rest are left out. */
+const MAX_WORDS = 8;
+
+/**
+ * The words of a search, so a whole address typed or pasted in one line
+ * finds the place: "415 Palm Beach Blvd, Fort Myers" has six.
+ */
+export function wordsOf(q: string): string[] {
+  return q
+    .split(/[\s,;]+/)
+    .map((word) => word.replace(/^[.()"']+|[.()"':]+$/g, ""))
+    .filter(Boolean)
+    .slice(0, MAX_WORDS);
+}
+
+/** Every word somewhere in the columns, each in any one of them. */
+const everyWord = (words: string[], columns: AnyColumn[]) =>
+  and(
+    ...words.map((word) =>
+      or(...columns.map((column) => ilike(column, anywhere(word)))),
+    ),
+  );
+
 async function search(
   { db }: AppContext,
   companyId: string,
   q: string,
 ): Promise<SearchResult[]> {
-  const like = anywhere(q);
+  const words = wordsOf(q);
+  if (words.length === 0) return [];
   const digits = q.replace(/\D/g, "");
   const phone = digits.length >= 4 ? anywhere(digits) : null;
   // "17", "job 17" and "#17" all mean that job.
@@ -43,11 +76,11 @@ async function search(
           eq(jobs.companyId, companyId),
           jobNumber
             ? eq(jobs.number, Number(jobNumber))
-            : or(
-                ilike(jobs.poNumber, like),
-                ilike(jobs.description, like),
-                ilike(locations.name, like),
-              ),
+            : everyWord(words, [
+                jobs.poNumber,
+                jobs.description,
+                locations.name,
+              ]),
         ),
       )
       .orderBy(desc(jobs.number))
@@ -60,9 +93,11 @@ async function search(
           eq(customers.companyId, companyId),
           isNull(customers.archivedAt),
           or(
-            ilike(customers.name, like),
-            ilike(customers.billingName, like),
-            ilike(customers.documentsEmail, like),
+            everyWord(words, [
+              customers.name,
+              customers.billingName,
+              customers.documentsEmail,
+            ]),
             phone ? ilike(customers.billingPhone, phone) : undefined,
           ),
         ),
@@ -77,10 +112,15 @@ async function search(
           eq(locations.companyId, companyId),
           isNull(locations.archivedAt),
           or(
-            ilike(locations.name, like),
-            ilike(locations.address, like),
-            ilike(locations.city, like),
-            ilike(locations.contactName, like),
+            everyWord(words, [
+              locations.name,
+              locations.address,
+              locations.city,
+              locations.state,
+              locations.zip,
+              locations.county,
+              locations.contactName,
+            ]),
             phone ? ilike(locations.contactPhone, phone) : undefined,
           ),
         ),
@@ -117,7 +157,8 @@ export const searchRoutes = [
     method: "get",
     path: "/search",
     access: access.roles("owner", "office"),
-    query: z.object({ q: z.string().trim().max(100).default("") }),
+    // A whole address pasted in fits; only its first words are used.
+    query: z.object({ q: z.string().trim().max(200).default("") }),
     handler: async ({ context, user, query }) => ({
       results:
         query.q.length < 2 && !/^\d$/.test(query.q)

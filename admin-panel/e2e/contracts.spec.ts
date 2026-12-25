@@ -3,6 +3,9 @@ import { expectGoodLayout, logInAs, test, unique } from "./helpers";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
+/** By role: a page that Next.js keeps hidden in the document does not count. */
+const box = (page: Page, name: string) =>
+  page.getByRole("textbox", { name, exact: true });
 
 async function post(page: Page, path: string, data: object) {
   const answer = await page.request.post(`/api/v1${path}`, { data });
@@ -96,6 +99,52 @@ test("the contracts list, a new contract, and its life", async ({ page }) => {
   await button(page, "End the contract").click();
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Ended");
   await expect(page.getByText("This contract ended")).toBeVisible();
+});
+
+test("a new place is added from the contract and comes back to it", async ({
+  page,
+}) => {
+  await page.goto("/contracts/new");
+  const find = page.getByRole("searchbox", { name: "Find the location" });
+  // A whole address on one line finds the place it belongs to.
+  await find.fill("1812 Del Prado Blvd, Cape Coral, FL");
+  await expect(
+    page.getByRole("button", { name: /^Gulf Pizza Cape Coral / }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Add a new customer" }),
+  ).toBeVisible();
+
+  // A place that is not there yet is added as a customer, then back here.
+  const name = unique("Heron Point Diner");
+  await find.fill(`${name}, 77 Egret Ln, Naples`);
+  await expect(page.getByText(/^Nothing found\./)).toBeVisible();
+  await expectGoodLayout(page, "contract-new-nothing-found");
+  await page.getByRole("link", { name: "Add a new customer" }).click();
+  await expect(
+    page.getByRole("heading", { name: "New customer" }),
+  ).toBeVisible();
+  await box(page, "Customer name").fill(name);
+  await button(page, "Save customer").click();
+
+  await expect(
+    page.getByRole("heading", { name: "New location" }),
+  ).toBeVisible();
+  await box(page, "Location name").fill(name);
+  await box(page, "Street and number").fill("77 Egret Ln");
+  await box(page, "City").fill("Naples");
+  await box(page, "County").fill("Collier County");
+  await box(page, "Size in gallons").fill("100");
+  await button(page, "Save and set up the contract").click();
+
+  await expect(page).toHaveURL(/\/contracts\/new\?location=[0-9a-f-]{36}$/);
+  await expect(
+    page.getByRole("heading", { name: "New recurring job" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(name).filter({ visible: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByText("12 visits a year")).toBeVisible();
 });
 
 test("the customer list knows who is on a contract", async ({ page }) => {

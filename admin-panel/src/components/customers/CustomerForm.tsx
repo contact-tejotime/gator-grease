@@ -10,14 +10,21 @@ import {
   TextField,
 } from "@/components/ui";
 import type { Customer } from "@/lib/customers";
-import { routes } from "@/lib/routes";
+import { routes, type AddedFor } from "@/lib/routes";
 import { phoneLabel } from "@/lib/user";
 
 const ON_VISIT = "on-visit";
 const TERMS = [0, 7, 14, 15, 30, 45, 60];
 
 /** Name, billing, terms and notes: for a new customer and for a change. */
-export function CustomerForm({ customer }: { customer?: Customer }) {
+export function CustomerForm({
+  customer,
+  then,
+}: {
+  customer?: Customer;
+  /** A new customer added for this: their location form carries it on. */
+  then?: AddedFor;
+}) {
   const router = useRouter();
   const terms = customer ? customer.termsDays : 7;
   const choices =
@@ -46,14 +53,22 @@ export function CustomerForm({ customer }: { customer?: Customer }) {
       actions={
         <Button
           variant="secondary"
-          href={customer ? routes.customer(customer.id) : routes.customers}
+          href={
+            customer
+              ? routes.customer(customer.id)
+              : then === "contract"
+                ? routes.newContract
+                : routes.customers
+          }
         >
           Cancel
         </Button>
       }
       onSaved={(saved) => {
         router.push(
-          customer ? routes.customer(saved.id) : routes.newLocation(saved.id),
+          customer
+            ? routes.customer(saved.id)
+            : routes.newLocation(saved.id, then),
         );
         router.refresh();
       }}

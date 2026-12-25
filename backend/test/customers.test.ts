@@ -366,6 +366,43 @@ describe("search", () => {
     expect(await find("%%")).toEqual([]);
     expect(await find("s")).toEqual([]);
   });
+
+  it("finds a place from its whole address on one line, words in any order", async () => {
+    const customer = await addCustomer("Quayside Holdings");
+    await addLocation(customer.id, {
+      name: "Quayside Grill",
+      address: "8812 Quillfeather Way",
+      city: "Fort Myers",
+      state: "FL",
+      zip: "33916",
+    });
+    const find = async (q: string) => {
+      const answer = await office("get", `/search?q=${encodeURIComponent(q)}`);
+      expect(answer.status).toBe(200);
+      return (answer.body as { results: { kind: string; title: string }[] })
+        .results;
+    };
+    const grill = [{ kind: "location", title: "Quayside Grill" }];
+    expect(await find("8812 Quillfeather Way, Fort Myers, FL 33916")).toEqual(
+      grill.map((item) => expect.objectContaining(item) as unknown),
+    );
+    expect(await find("quillfeather 8812")).toMatchObject(grill);
+    expect(await find("Quayside Grill, Fort Myers.")).toMatchObject(grill);
+    // A word that is nowhere finds nothing.
+    expect(await find("8812 Quillfeather Tampa")).toEqual([]);
+
+    // A long pasted address is taken: only its first eight words count.
+    const pasted =
+      "Quayside Grill, 8812 Quillfeather Way, Fort Myers, FL 33916, United States, by the old harbor bridge and the fish market";
+    expect(pasted.length).toBeGreaterThan(100);
+    expect(await find(pasted)).toMatchObject(grill);
+    const tooLong = await office(
+      "get",
+      `/search?q=${encodeURIComponent("x".repeat(201))}`,
+    );
+    expect(tooLong.status).toBe(400);
+    expect(errorOf(tooLong).fields?.q).toBeDefined();
+  });
 });
 
 describe("counties and cities", () => {

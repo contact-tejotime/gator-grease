@@ -1,3 +1,10 @@
+/** What a new customer is added for: the page they go back to. */
+export type AddedFor = "contract";
+
+/** Reads the mark from the address; anything else means nothing. */
+export const addedFor = (value: string | undefined): AddedFor | undefined =>
+  value === "contract" ? value : undefined;
+
 /**
  * Every address in the office site, in one place. Each module adds its own.
  */
@@ -52,11 +59,14 @@ export const routes = {
 
   customers: "/customers",
   newCustomer: "/customers/new",
+  /** A new customer added for a contract: back to it with their location. */
+  newCustomerFor: (then: AddedFor) => `/customers/new?then=${then}`,
   importCustomers: "/customers/import",
   customer: (id: string) => `/customers/${id}`,
   customerTab: (id: string, tab: string) => `/customers/${id}?tab=${tab}`,
   editCustomer: (id: string) => `/customers/${id}/edit`,
-  newLocation: (customerId: string) => `/customers/${customerId}/locations/new`,
+  newLocation: (customerId: string, then?: AddedFor) =>
+    `/customers/${customerId}/locations/new${then ? `?then=${then}` : ""}`,
   location: (id: string) => `/locations/${id}`,
 
   invoices: "/invoices",

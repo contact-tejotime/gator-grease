@@ -11,7 +11,7 @@ import {
   TextField,
 } from "@/components/ui";
 import type { Location } from "@/lib/customers";
-import { routes } from "@/lib/routes";
+import { routes, type AddedFor } from "@/lib/routes";
 import { phoneLabel } from "@/lib/user";
 import { TrapFields } from "./TrapFields";
 
@@ -20,6 +20,8 @@ type LocationFormProps = {
   /** Leave it out for a new location. */
   location?: Location;
   onDone?: () => void;
+  /** A new location added for this: saving goes on to it. */
+  then?: AddedFor;
 };
 
 const MAX_TRAPS = 8;
@@ -29,6 +31,7 @@ export function LocationForm({
   customerId,
   location,
   onDone,
+  then,
 }: LocationFormProps) {
   const router = useRouter();
   // Keys of the trap rows. Traps of a saved location have their own form.
@@ -67,7 +70,13 @@ export function LocationForm({
           })),
         }),
       })}
-      submitLabel={location ? "Save" : "Save location"}
+      submitLabel={
+        location
+          ? "Save"
+          : then === "contract"
+            ? "Save and set up the contract"
+            : "Save location"
+      }
       actions={
         location ? (
           <Button variant="secondary" onClick={onDone}>
@@ -81,7 +90,9 @@ export function LocationForm({
       }
       onSaved={(saved) => {
         if (location) onDone?.();
-        else router.push(routes.customer(saved.customerId));
+        else if (then === "contract") {
+          router.push(routes.newContractFor(saved.id));
+        } else router.push(routes.customer(saved.customerId));
         router.refresh();
       }}
     >

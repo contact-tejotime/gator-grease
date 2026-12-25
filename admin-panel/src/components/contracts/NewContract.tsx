@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -340,9 +341,21 @@ function FindLocation({ onChoose }: { onChoose: (choice: Choice) => void }) {
       {found && found.q === q && (
         <div className="stack gap-8">
           {found.items.length === 0 && (
-            <p className="muted">
-              Nothing found. The customer may need a location first.
-            </p>
+            <>
+              <p className="muted">
+                Nothing found. A new restaurant is added as a customer first,
+                with its location and traps: the price comes from the traps. You
+                come back here after.
+              </p>
+              <div>
+                <Button
+                  variant="secondary"
+                  href={routes.newCustomerFor("contract")}
+                >
+                  Add a new customer
+                </Button>
+              </div>
+            </>
           )}
           {found.items.map((item) => (
             <button
@@ -355,6 +368,15 @@ function FindLocation({ onChoose }: { onChoose: (choice: Choice) => void }) {
               <span className="subline">{item.detail}</span>
             </button>
           ))}
+          {found.items.length > 0 && (
+            <p className="field-note">
+              Not in the list?{" "}
+              <Link href={routes.newCustomerFor("contract")}>
+                Add a new customer
+              </Link>
+              .
+            </p>
+          )}
         </div>
       )}
     </>
