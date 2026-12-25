@@ -7,6 +7,8 @@ import type { Line, PriceItem } from "@/lib/jobs";
 
 type Row = {
   key: number;
+  /** Kept as it came: the job of an invoice line. */
+  jobId?: string | null;
   priceItemId: string | null;
   description: string;
   quantity: string;
@@ -26,6 +28,7 @@ function toCents(text: string): number | null {
 let nextKey = 0;
 const toRow = (line: Line): Row => ({
   key: nextKey++,
+  ...(line.jobId !== undefined && { jobId: line.jobId }),
   priceItemId: line.priceItemId,
   description: line.description,
   quantity: String(line.quantity),
@@ -45,7 +48,13 @@ function toLine(row: Row): Line | null {
     return null;
   }
   const { priceItemId, description } = row;
-  return { priceItemId, description, quantity, unitPriceCents };
+  return {
+    ...(row.jobId !== undefined && { jobId: row.jobId }),
+    priceItemId,
+    description,
+    quantity,
+    unitPriceCents,
+  };
 }
 
 type LinesEditorProps = {

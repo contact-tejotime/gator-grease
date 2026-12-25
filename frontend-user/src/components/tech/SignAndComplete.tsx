@@ -89,7 +89,8 @@ export function SignAndComplete({
     return true;
   }
 
-  async function complete() {
+  /** "Take payment" completes too, then opens the payment screen. */
+  async function complete(takePayment: boolean) {
     setError(null);
     setMissing([]);
     if (open === null) {
@@ -123,9 +124,12 @@ export function SignAndComplete({
     }
     const result = await send("POST", `/tech/jobs/${jobId}/complete`, {
       openForBusiness: open,
+      takePayment,
     });
     if (result.ok) {
-      router.push(routes.tech.done(jobId));
+      router.push(
+        takePayment ? routes.tech.pay(jobId) : routes.tech.done(jobId),
+      );
       return;
     }
     setBusy(false);
@@ -257,15 +261,22 @@ export function SignAndComplete({
         )}
         <p className="muted">
           Completing locks the report. The service report goes to the customer
-          after payment.
+          after payment. Customer paying you now? Use Take payment.
         </p>
       </main>
       <footer className="mobile__footer">
         <Button
-          block
+          variant="secondary"
           disabled={busy || (showPad("hauler") && !drawn.hauler)}
-          onClick={() => void complete()}
-          style={{ minHeight: 54, fontSize: 16 }}
+          onClick={() => void complete(true)}
+          style={{ flex: 1, minHeight: 54 }}
+        >
+          Take payment
+        </Button>
+        <Button
+          disabled={busy || (showPad("hauler") && !drawn.hauler)}
+          onClick={() => void complete(false)}
+          style={{ flex: 1.4, minHeight: 54, fontSize: 16 }}
         >
           {busy ? "Completing" : "Complete job"}
         </Button>

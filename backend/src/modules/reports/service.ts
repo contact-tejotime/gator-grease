@@ -28,6 +28,7 @@ import { readStored } from "../files/stored.ts";
 import { setStatus } from "../jobs/actions.ts";
 import { SYSTEM, writeDiary, type Author } from "../jobs/diary.ts";
 import { lockOpenJob, requireJob, type Job } from "../jobs/service.ts";
+import { billingOfJob, type InvoiceSummary } from "../invoices/summary.ts";
 import { requireTrap } from "../customers/service.ts";
 import { requireTemplate } from "../pricing/service.ts";
 import { bookingsBetween, describeBookings } from "../scheduling/bookings.ts";
@@ -928,6 +929,8 @@ export type CompletionStep = (
     report: Report;
     gallons: ReturnType<typeof gallonsOf>;
     author: Author;
+    /** "Take payment": the technician takes the payment next. */
+    takePayment: boolean;
   },
 ) => Promise<void>;
 export const completionSteps: CompletionStep[] = [];
@@ -936,7 +939,7 @@ export async function completeVisit(
   context: AppContext,
   user: CurrentUser,
   jobId: string,
-  input: { openForBusiness: boolean },
+  input: { openForBusiness: boolean; takePayment?: boolean },
 ) {
   await context.db.transaction(async (tx) => {
     const booking = await ownVisit(tx, user, jobId, "write");
@@ -1014,6 +1017,7 @@ export async function completeVisit(
         report: locked ?? report,
         gallons,
         author: user,
+        takePayment: input.takePayment ?? false,
       });
     }
   });
@@ -1023,6 +1027,25 @@ export async function completeVisit(
     context.logger.error({ error, jobId }, "service report PDF failed"),
   );
   return readSummary(context, user, jobId);
+}
+
+/** Where the invoice stands, in words a technician may read. */
+function techInvoiceWords(invoice: InvoiceSummary): string {
+  switch (invoice.state) {
+    case "draft":
+      return invoice.heldUntil
+        ? `Invoice ${invoice.label} waits for the payment.`
+        : `Invoice ${invoice.label} is with the office.`;
+    case "void":
+      return `Invoice ${invoice.label} is void.`;
+    case "paid":
+      return `Invoice ${invoice.label} is paid.`;
+    case "part_paid":
+      return `Invoice ${invoice.label} is part paid and went to the customer.`;
+    case "due":
+    case "overdue":
+      return `Invoice ${invoice.label} went to the customer.`;
+  }
 }
 
 /** What the Done screen shows. */
@@ -1051,9 +1074,17 @@ export async function readSummary(
       ),
     )
   )[0];
+  const invoice = await billingOfJob(db, jobId, today);
   return {
     job: { id: job.id, number: job.number, status: job.status },
     location: { name: location.name },
+    /** Without amounts: the technician sees money only on the payment screen. */
+    invoice: invoice && {
+      label: invoice.label,
+      state: invoice.state,
+      held: invoice.status === "draft" && invoice.heldUntil !== null,
+      words: techInvoiceWords(invoice),
+    },
     finishedAt: booking.finishedAt,
     timeZone: company.timeZone,
     report: view
@@ -1276,6 +1307,51 @@ export async function storeReportPdf(
     });
     return saved.id;
   });
+}
+
+/**
+ * The kept PDF of a locked report, made now inside this transaction when it
+ * is missing. For changes that hold the report row, like a payment that
+ * releases the report: a second transaction would wait for this one.
+ */
+export async function reportPdfIn(
+  context: AppContext,
+  tx: Transaction,
+  companyId: string,
+  jobId: string,
+): Promise<string | null> {
+  const job = await requireJob(tx, companyId, jobId);
+  const [report] = await tx
+    .select()
+    .from(serviceReports)
+    .where(eq(serviceReports.jobId, jobId))
+    .for("update");
+  if (!report || report.status === "in_progress") return null;
+  if (report.pdfFileId) return report.pdfFileId;
+  const company = await loadCompany(tx, companyId);
+  const location = await requireLocationOf(tx, job);
+  const view = await describeReport(tx, job, report);
+  const data = await reportPdf(context, company, { job, location, view });
+  const saved = await saveFile(context, tx, {
+    companyId,
+    uploadedBy: null,
+    data,
+    type: "application/pdf",
+    originalName: `Service report, job ${job.number}.pdf`,
+  });
+  await tx
+    .update(serviceReports)
+    .set({ pdfFileId: saved.id })
+    .where(eq(serviceReports.id, report.id));
+  await writeDiary(context, tx, {
+    companyId,
+    jobId,
+    kind: "file",
+    author: SYSTEM,
+    text: "Service report PDF made.",
+    fileId: saved.id,
+  });
+  return saved.id;
 }
 
 /** The PDF for the office: the kept one, or a draft while it is filled in. */

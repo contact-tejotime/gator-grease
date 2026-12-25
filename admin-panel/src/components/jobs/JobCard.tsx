@@ -23,7 +23,8 @@ import {
 import { deadlineOf, LOAD_STATUS, type LoadStatus } from "@/lib/loads";
 import { routes } from "@/lib/routes";
 import { initials, phoneLabel } from "@/lib/user";
-import { date, dateTime as when } from "@/lib/format";
+import { date, dateTime as when, money, time } from "@/lib/format";
+import { STATE_TONE } from "@/lib/invoices";
 import { HAND_BACK_REASONS } from "@/lib/scheduling";
 import {
   REPORT_STATUS,
@@ -123,8 +124,54 @@ function nextStep(record: JobRecord, timeZone: string) {
         detail:
           "The invoice goes to the customer by itself when the job is completed.",
       };
+    case "completed":
+      return invoiceStep(record, timeZone);
     default:
       return null;
+  }
+}
+
+/** After the visit: where the money and the report stand. */
+function invoiceStep(
+  { invoice, report, customer, booking }: JobRecord,
+  timeZone: string,
+) {
+  const who = customer.billingName ?? customer.name;
+  if (!invoice) {
+    return {
+      title: "This job is on no invoice.",
+      detail: "Put it on one from New invoice on the Invoices page.",
+    };
+  }
+  switch (invoice.state) {
+    case "draft":
+      return invoice.heldUntil
+        ? {
+            title: `${booking?.technician ?? "The technician"} is taking the payment on site.`,
+            detail: `Without a payment, invoice ${invoice.label} goes to the customer by itself at ${time(invoice.heldUntil, timeZone)}.`,
+          }
+        : {
+            title: `Invoice ${invoice.label} is a draft.`,
+            detail: "Check it and send it from the invoice.",
+          };
+    case "paid":
+      return report?.status === "sent"
+        ? {
+            title: `Paid in full. ${invoice.stateText}.`,
+            detail: "The service report went to the customer.",
+          }
+        : {
+            title: `Paid in full. ${invoice.stateText}.`,
+            detail:
+              "The service report is not released yet. Send it from the invoice.",
+          };
+    case "void":
+      return null;
+    default:
+      return {
+        title: `Waiting for ${who} to pay invoice ${invoice.label}.`,
+        detail: `${invoice.stateText}. ${money(invoice.balanceCents)} open. The service report goes out when it is paid in full.`,
+      };
   }
 }
 
@@ -388,6 +435,7 @@ function outputsOf({
   report,
   load,
   manifest,
+  invoice,
 }: JobRecord): Output[] {
   const waiting = isOpen(job.status)
     ? { state: "Waiting", tone: "neutral" as const }
@@ -451,18 +499,42 @@ function outputsOf({
             },
           ]
         : []),
-    {
-      title: "Invoice",
-      detail:
-        job.source === "contract"
-          ? "Built from the contract price"
-          : "Built from the price lines of this job",
-      ...waiting,
-    },
+    invoice
+      ? {
+          title: `Invoice ${invoice.label}`,
+          detail:
+            invoice.state === "draft"
+              ? invoice.heldUntil
+                ? "Waiting for the payment on site"
+                : isOpen(job.status)
+                  ? "Draft: it follows the price of this job"
+                  : "Draft: check it and send it"
+              : invoice.state === "paid"
+                ? `${money(invoice.totalCents)} paid`
+                : `${money(invoice.balanceCents)} open${invoice.dueOn ? `, due ${date(invoice.dueOn)}` : ""}`,
+          state: invoice.stateText,
+          tone: STATE_TONE[invoice.state],
+          href: routes.invoice(invoice.id),
+        }
+      : {
+          title: "Invoice",
+          detail:
+            job.source === "contract"
+              ? "Built from the contract price when the visit starts"
+              : "Built from the price lines when the visit starts",
+          ...waiting,
+        },
     {
       title: "Report to customer",
-      detail: "Emailed by itself when the invoice is paid in full",
-      ...waiting,
+      detail:
+        report?.status === "sent"
+          ? "Emailed when the invoice was paid in full"
+          : "Emailed by itself when the invoice is paid in full",
+      ...(report?.status === "sent"
+        ? { state: "Sent", tone: "green" as const }
+        : report?.status === "held"
+          ? { state: "Held until paid", tone: "amber" as const }
+          : waiting),
     },
   ];
 }

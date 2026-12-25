@@ -28,6 +28,9 @@ const KINDS = {
   outside_interceptor: "interceptor",
 };
 
+/** The traps start a sentence of their own. */
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
 async function TechJobContent({ params }: Pick<Props, "params">) {
   await requireRole("technician");
   const { id } = await params;
@@ -47,12 +50,14 @@ async function TechJobContent({ params }: Pick<Props, "params">) {
           Job {job.number}
           {booking && `, ${time(booking.startsAt, view.timeZone)}`}.{" "}
           {traps.length > 0
-            ? traps
-                .map(
-                  (trap) =>
-                    `${KINDS[trap.kind]} ${number(trap.capacityGallons)} gal`,
-                )
-                .join(", ")
+            ? sentence(
+                traps
+                  .map(
+                    (trap) =>
+                      `${KINDS[trap.kind]} ${number(trap.capacityGallons)} gal`,
+                  )
+                  .join(", "),
+              )
             : job.description}
           .
         </span>

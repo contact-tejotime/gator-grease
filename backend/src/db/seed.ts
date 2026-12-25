@@ -8,6 +8,7 @@ import type { Storage } from "../storage/storage.ts";
 import { createDatabase, type Database, type Transaction } from "./client.ts";
 import { addSampleCustomers } from "./sample/customers.ts";
 import { addSampleJobs, addSamplePrices } from "./sample/jobs.ts";
+import { addSampleInvoices } from "./sample/invoices.ts";
 import { addSampleReports } from "./sample/reports.ts";
 import { addSampleLoads } from "./sample/loads.ts";
 import { addSampleScheduling } from "./sample/scheduling.ts";
@@ -16,6 +17,7 @@ import {
   companies,
   customers,
   forms,
+  invoices,
   jobs,
   messages,
   priceListItems,
@@ -213,6 +215,11 @@ const STEPS: SampleStep[] = [
     name: "truck loads and manifests",
     isEmpty: emptyTable(truckLoads),
     add: addSampleLoads,
+  },
+  {
+    name: "invoices and payments",
+    isEmpty: emptyTable(invoices),
+    add: addSampleInvoices,
   },
 ];
 

@@ -77,9 +77,30 @@ async function TechDoneContent({ params }: Props) {
             </span>
           )}
         </div>
-        <p className="muted">
-          The report goes to the customer when the invoice is paid.
-        </p>
+        {summary.invoice ? (
+          <div className="card stack gap-6">
+            <span className="label">Invoice</span>
+            <span>{summary.invoice.words}</span>
+            {summary.invoice.held ? (
+              <Button
+                href={routes.tech.pay(summary.job.id)}
+                variant="secondary"
+              >
+                Take payment
+              </Button>
+            ) : (
+              summary.invoice.state !== "paid" && (
+                <span className="muted">
+                  The report goes to the customer when the invoice is paid.
+                </span>
+              )
+            )}
+          </div>
+        ) : (
+          <p className="muted">
+            The report goes to the customer when the invoice is paid.
+          </p>
+        )}
         <span className="label">Next job</span>
         {next ? (
           <Link

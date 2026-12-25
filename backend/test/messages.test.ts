@@ -168,6 +168,7 @@ describe("job queue on PostgreSQL", () => {
       "clean-up": () => Promise.resolve(),
       "contract-visits": () => Promise.resolve(),
       "visit-reminders": () => Promise.resolve(),
+      "held-invoices": () => Promise.resolve(),
     });
     try {
       await own

@@ -11,6 +11,8 @@ export type JobData = {
   "contract-visits": Record<string, never>;
   /** Hourly: reminders for tomorrow's visits, at 9 where the company is. */
   "visit-reminders": Record<string, never>;
+  /** Every minute: invoices "Take payment" held for more than 30 minutes. */
+  "held-invoices": Record<string, never>;
 };
 
 /** When the timed jobs run, in UTC. */
@@ -18,6 +20,7 @@ const SCHEDULES: Partial<Record<JobName, string>> = {
   "clean-up": "0 8 * * *",
   "contract-visits": "0 6 * * *",
   "visit-reminders": "0 * * * *",
+  "held-invoices": "* * * * *",
 };
 export type JobName = keyof JobData;
 

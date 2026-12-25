@@ -779,7 +779,7 @@ export async function sendManifest(
           jobId: manifest.jobId,
           kind: "message",
           author: user,
-          text: `Manifest ${label} by email to ${to}${group === "restaurant" ? "" : ` (${group === "county" ? `${filled.recipients.county.name} County` : `city of ${filled.recipients.city.name}`})`}.`,
+          text: `Manifest ${label} sent by email to ${to}${group === "restaurant" ? "" : ` (${group === "county" ? `${filled.recipients.county.name} County` : `city of ${filled.recipients.city.name}`})`}.`,
           messageId: message.id,
         });
       }

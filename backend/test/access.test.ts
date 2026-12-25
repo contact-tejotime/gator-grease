@@ -65,6 +65,9 @@ describe("route rules", () => {
       "link get /public/visits/:token",
       "link get /public/times/:token",
       "link post /public/times/:token/choose",
+      "link get /public/invoices/:token",
+      "link get /public/invoices/:token/pdf",
+      "link get /public/invoices/:token/report",
     ]);
   });
 
@@ -234,6 +237,25 @@ describe("route rules", () => {
       "patch /disposal-facility: owner",
       "get /manifest-rules: owner, office",
       "patch /manifest-rules/:id: owner",
+      // Invoices and payments: office work. On site, only "Take payment".
+      ...[
+        "get /invoices",
+        "get /invoices/ready",
+        "post /invoices",
+        "get /invoices/:id",
+        "patch /invoices/:id",
+        "get /invoices/:id/pdf",
+        "post /invoices/:id/send",
+        "post /invoices/:id/remind",
+        "post /invoices/:id/void",
+        "post /invoices/:id/payments",
+        "post /invoices/:id/release-report",
+      ].map((name) => `${name}: owner, office`),
+      ...[
+        "get /tech/jobs/:id/payment",
+        "post /tech/jobs/:id/payment",
+        "post /tech/jobs/:id/payment/skip",
+      ].map((name) => `${name}: technician`),
     ]);
   });
 

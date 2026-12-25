@@ -52,6 +52,10 @@ export const officeNav: NavGroup[] = [
     ],
   },
   {
+    label: "Money",
+    items: [{ label: "Invoices", href: routes.invoices, icon: "invoice" }],
+  },
+  {
     label: "Admin",
     items: [{ label: "Settings", href: routes.settings, icon: "settings" }],
   },

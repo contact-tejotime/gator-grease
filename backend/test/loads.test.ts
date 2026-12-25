@@ -718,7 +718,7 @@ describe("truck loads", () => {
     };
     expect(card.diary.map((entry) => entry.text)).toEqual(
       expect.arrayContaining([
-        `Manifest ${answer.manifest.label} by email to fog@leegov.test (Lee County).`,
+        `Manifest ${answer.manifest.label} sent by email to fog@leegov.test (Lee County).`,
       ]),
     );
   });

@@ -8,6 +8,7 @@ import { createMessenger } from "./messages/messenger.ts";
 import { createTransports } from "./messages/transports.ts";
 import { removeExpiredLogins } from "./modules/auth/sessions.ts";
 import { planContractVisits } from "./modules/contracts/service.ts";
+import { sendHeldInvoices } from "./modules/invoices/service.ts";
 import { sendVisitReminders } from "./modules/scheduling/reminders.ts";
 import { createPgBossQueue } from "./queue/queue.ts";
 import { createLocalStorage } from "./storage/local.ts";
@@ -52,6 +53,10 @@ await queue.start({
   "visit-reminders": async () => {
     const sent = await sendVisitReminders(context);
     if (sent > 0) logger.info({ sent }, "visit reminders sent");
+  },
+  "held-invoices": async () => {
+    const sent = await sendHeldInvoices(context);
+    if (sent > 0) logger.info({ sent }, "held invoices sent");
   },
 });
 const server = app.listen(config.port, () => {

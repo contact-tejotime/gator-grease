@@ -942,7 +942,7 @@ afterAccept.push(async (context, tx, job) => {
     jobId: job.id,
     kind: "status",
     author: SYSTEM,
-    text: `A ${frequencyLabel(job.frequency).toLowerCase()} contract was made from this quote. It is not signed yet.`,
+    text: `A contract, ${frequencyLabel(job.frequency).toLowerCase()}, was made from this quote. It is not signed yet.`,
   });
 });
 

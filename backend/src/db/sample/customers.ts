@@ -123,14 +123,21 @@ export const SAMPLE_CUSTOMERS: SampleCustomer[] = [
     at: [26.6087, -81.8723],
     traps: [{ gallons: 100, position: "Under the dish sink" }],
   }),
-  one("Sunrise Cafe", "Dana Reed", "+12395550107", {
-    address: "77 Pine Island Rd",
-    city: "Cape Coral",
-    zip: "33909",
-    county: "Lee",
-    at: [26.6831, -81.9612],
-    traps: [{ kind: "outside_interceptor", gallons: 300 }],
-  }),
+  // Cash on delivery: the invoice is due the day of the visit.
+  one(
+    "Sunrise Cafe",
+    "Dana Reed",
+    "+12395550107",
+    {
+      address: "77 Pine Island Rd",
+      city: "Cape Coral",
+      zip: "33909",
+      county: "Lee",
+      at: [26.6831, -81.9612],
+      traps: [{ kind: "outside_interceptor", gallons: 300 }],
+    },
+    null,
+  ),
   one("Reef Sushi", "Aki Tanaka", "+12395550173", {
     address: "501 5th Ave S",
     city: "Naples",

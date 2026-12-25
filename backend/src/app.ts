@@ -11,6 +11,7 @@ import { companyRoutes } from "./modules/company/routes.ts";
 import { contractRoutes } from "./modules/contracts/routes.ts";
 import { customerRoutes } from "./modules/customers/routes.ts";
 import { fileRoutes } from "./modules/files/routes.ts";
+import { invoiceRoutes } from "./modules/invoices/routes.ts";
 import { jobRoutes } from "./modules/jobs/routes.ts";
 import { pricingRoutes } from "./modules/pricing/routes.ts";
 import { quoteRoutes } from "./modules/quotes/routes.ts";
@@ -37,6 +38,7 @@ export const routes: Route[] = [
   ...contractRoutes,
   ...reportRoutes,
   ...loadRoutes,
+  ...invoiceRoutes,
 ];
 
 export function createApp(

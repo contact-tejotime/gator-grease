@@ -4,6 +4,7 @@ import type { ContractStatus } from "./contracts";
 import type { Customer, Location } from "./customers";
 import type { Booking, HandBackReason } from "./scheduling";
 import type { Frequency, PreferredTime } from "./words";
+import type { InvoiceSummary } from "@/lib/invoices";
 
 export * from "./words";
 
@@ -23,6 +24,8 @@ export type Line = {
   description: string;
   quantity: number;
   unitPriceCents: number;
+  /** On an invoice: the job the line belongs to. Null for a typed line. */
+  jobId?: string | null;
 };
 
 export type PriceItem = {
@@ -143,6 +146,8 @@ export type JobRecord = {
     dueOn: string | null;
     daysLeft: number | null;
   } | null;
+  /** The invoice the job is on, from the start of the visit. */
+  invoice: InvoiceSummary | null;
 };
 
 export type ContractSummary = {

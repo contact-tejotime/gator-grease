@@ -16,6 +16,7 @@ export const PUBLIC_PATHS = [
   "/quote",
   "/track",
   "/times",
+  "/pay",
 ];
 
 /** The first page after log in. */

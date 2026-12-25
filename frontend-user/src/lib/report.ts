@@ -152,6 +152,13 @@ export type ReportProgress = {
 export type VisitSummary = {
   job: { id: string; number: number; status: string };
   location: { name: string };
+  /** Where the invoice stands, without amounts. */
+  invoice: {
+    label: string;
+    state: string;
+    held: boolean;
+    words: string;
+  } | null;
   finishedAt: string | null;
   timeZone: string;
   report: {

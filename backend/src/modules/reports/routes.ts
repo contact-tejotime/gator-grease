@@ -249,6 +249,8 @@ export const reportRoutes = [
     params: idParams,
     body: z.strictObject({
       openForBusiness: z.boolean("Say whether the restaurant was open."),
+      /** The customer pays now: the invoice waits for the payment screen. */
+      takePayment: z.boolean().default(false),
     }),
     handler: ({ context, user, params, body }) =>
       completeVisit(context, user, params.id, body),

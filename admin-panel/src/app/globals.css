@@ -455,6 +455,19 @@ button {
   gap: 12px;
 }
 
+/* A search box above a list, with its button. */
+.list-search {
+  display: flex;
+  gap: 8px;
+  flex: 1 1 260px;
+  max-width: 420px;
+}
+
+.list-search .field {
+  flex: 1;
+  min-width: 0;
+}
+
 /* Number card: label, big value, short note. */
 .stat b {
   display: block;
@@ -1719,6 +1732,10 @@ button.booking {
   }
 
   /* A total under the rows: the name on the left, the sum on the right. */
+  .table--cards tfoot {
+    display: block;
+  }
+
   .table--cards tfoot tr {
     display: flex;
     justify-content: space-between;

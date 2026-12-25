@@ -540,7 +540,11 @@ describe("the technician's phone", () => {
     expect(card.job.status).toBe("in_progress");
     expect(card.stage).toBe("in_progress");
     expect(card.booking?.status).toBe("on_site");
-    expect(card.diary[0]?.text).toBe("Started on site.");
+    // Module 7 writes the draft invoice right after it.
+    expect(card.diary.slice(0, 2).map((entry) => entry.text)).toEqual([
+      expect.stringMatching(/^Draft invoice INV-\d{4} made: /),
+      "Started on site.",
+    ]);
     // The arrival page stops being live once the technician is there.
     const later = await test.guest("user")(
       "get",
@@ -998,7 +1002,7 @@ describe("contracts", () => {
       nextVisitOn: today(),
     });
     expect(card.diary.map((entry) => entry.text)).toContain(
-      "A every month contract was made from this quote. It is not signed yet.",
+      "A contract, every month, was made from this quote. It is not signed yet.",
     );
     const list = (await office("get", "/contracts?view=not_signed")).body as {
       contracts: { id: string; location: string; priceCents: number }[];

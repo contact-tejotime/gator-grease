@@ -42,6 +42,13 @@ export const routes = {
   newLocation: (customerId: string) => `/customers/${customerId}/locations/new`,
   location: (id: string) => `/locations/${id}`,
 
+  invoices: "/invoices",
+  invoicesView: (view: string) => `/invoices?view=${view}`,
+  newInvoice: "/invoices/new",
+  newInvoiceFor: (customerId: string) => `/invoices/new?customer=${customerId}`,
+  invoice: (id: string) => `/invoices/${id}`,
+  invoicePdf: (id: string) => `/api/v1/invoices/${id}/pdf`,
+
   loads: "/loads",
   loadsView: (view: string) => `/loads?view=${view}`,
   load: (id: string) => `/loads/${id}`,

@@ -22,6 +22,7 @@ import {
   totalCapacity,
   trapsOf,
 } from "../customers/service.ts";
+import { billingOfJob } from "../invoices/summary.ts";
 import {
   estimateProfit,
   startingLines,
@@ -188,14 +189,15 @@ export async function readJob(
   const report = await reportProgress(db, id);
   const compliance = await complianceOfJob(db, id, todayOf({ now }, company));
   const diary = await readDiary(db, id);
+  const invoice = await billingOfJob(db, id, todayOf({ now }, company));
   const totals = totalsOf(lines, job.taxRateBasisPoints);
   return {
     job,
     stage: stageOf({
       status: job.status,
       booked: booking !== null && booking.status !== "handed_back",
-      invoiceSent: false,
-      paid: false,
+      invoiceSent: invoice !== null && invoice.status === "sent",
+      paid: invoice?.state === "paid",
       reportSent: report?.status === "sent",
     }),
     booking,
@@ -214,6 +216,8 @@ export async function readJob(
     report,
     /** The truck load and the manifest, once the job is completed. */
     ...compliance,
+    /** The invoice the job is on, from the start of the visit. */
+    invoice,
     lines,
     ...totals,
     /** A cleaning for a trap size that is not in the price list. */
@@ -368,6 +372,17 @@ async function noteNewPrice(
   });
 }
 
+/**
+ * What else follows a change of a job's prices, in the same transaction:
+ * module 7 updates the draft invoice.
+ */
+export type LineStep = (
+  context: AppContext,
+  tx: Transaction,
+  input: { job: Job; author: Author },
+) => Promise<void>;
+export const lineSteps: LineStep[] = [];
+
 export async function updateJob(
   context: AppContext,
   user: CurrentUser,
@@ -446,6 +461,8 @@ export async function updateJob(
       await tx.update(jobs).set(next).where(eq(jobs.id, id));
     }
     await noteNewPrice(context, tx, user, job, before);
+    for (const step of lineSteps)
+      await step(context, tx, { job, author: user });
   });
   return readJob(context, companyId, id);
 }
@@ -476,6 +493,8 @@ export async function saveLines(
     const before = await totalOf(tx, job);
     await replaceLines(tx, job, lines);
     await noteNewPrice(context, tx, user, job, before);
+    for (const step of lineSteps)
+      await step(context, tx, { job, author: user });
   });
   return readJob(context, user.companyId, id);
 }

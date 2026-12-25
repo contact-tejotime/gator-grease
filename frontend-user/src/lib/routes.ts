@@ -17,6 +17,8 @@ export const routes = {
     photos: (id: string, stage: string) => `/tech/jobs/${id}/photos/${stage}`,
     sign: (id: string) => `/tech/jobs/${id}/sign`,
     done: (id: string) => `/tech/jobs/${id}/done`,
+    /** "Take payment": the payment on site, after completing. */
+    pay: (id: string) => `/tech/jobs/${id}/pay`,
     /** The disposal run of one truck load. */
     disposal: (loadId: string) => `/tech/disposal/${loadId}`,
   },
@@ -26,5 +28,8 @@ export const routes = {
     quoteAccepted: (token: string) => `/quote/${token}/accepted`,
     track: (token: string) => `/track/${token}`,
     times: (token: string) => `/times/${token}`,
+    /** The invoice link: lines, balance and how to pay. */
+    pay: (token: string) => `/pay/${token}`,
+    paid: (token: string) => `/pay/${token}/paid`,
   },
 } as const;

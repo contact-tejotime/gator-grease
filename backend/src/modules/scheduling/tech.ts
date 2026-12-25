@@ -1,5 +1,6 @@
 import { and, desc, eq, ne } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
+import type { Transaction } from "../../db/client.ts";
 import {
   bookings,
   handBacks,
@@ -15,13 +16,14 @@ import { loadCompany, todayOf } from "../company/company.ts";
 import { requireLocation, trapsOf } from "../customers/service.ts";
 import { totalsOf } from "../pricing/rules.ts";
 import { setStatus } from "../jobs/actions.ts";
-import { writeDiary } from "../jobs/diary.ts";
+import { writeDiary, type Author } from "../jobs/diary.ts";
 import { tellCustomer, type Delivery } from "../jobs/notify.ts";
 import {
   customerOf,
   linesOf,
   lockOpenJob,
   requireJob,
+  type Job,
 } from "../jobs/service.ts";
 import { createRecordLink, openRecordLink } from "../links/service.ts";
 import { loadLabel } from "../loads/rules.ts";
@@ -246,6 +248,17 @@ export async function sayOnMyWay(
   });
 }
 
+/**
+ * What else happens when a job starts, in the same transaction: module 7
+ * makes the draft invoice.
+ */
+export type StartStep = (
+  context: AppContext,
+  tx: Transaction,
+  input: { job: Job; author: Author },
+) => Promise<void>;
+export const startSteps: StartStep[] = [];
+
 /** The technician is on site: the job is under way. */
 export async function startVisit(
   context: AppContext,
@@ -270,6 +283,8 @@ export async function startVisit(
       .where(eq(bookings.id, booking.id));
     await setStatus(context, tx, job, "in_progress", user, "Started on site.");
     await ensureReport(context, tx, job, user.id);
+    for (const step of startSteps)
+      await step(context, tx, { job, author: user });
   });
 }
 

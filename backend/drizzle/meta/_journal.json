@@ -50,6 +50,13 @@
       "when": 1798176060809,
       "tag": "0006_loads",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798180582083,
+      "tag": "0007_invoices",
+      "breakpoints": true
     }
   ]
 }

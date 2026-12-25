@@ -338,3 +338,98 @@ export function manifestCopy(input: {
     text: `${input.company}: grease waste service manifest ${input.label} for ${input.place} is attached to our email.`,
   };
 }
+
+export function invoiceReady(input: {
+  company: string;
+  name: string;
+  label: string;
+  /** "Bayside Grill, service on 23 Dec 2026", or the places of a combined invoice. */
+  what: string;
+  balance: string;
+  /** "Due on 30 Dec 2026" or "Due on receipt". */
+  due: string;
+  url: string;
+  reminder: boolean;
+  /** The service report waits for the payment. */
+  reportHeld: boolean;
+}): MessageContent {
+  return {
+    template: input.reminder ? "invoice_reminder" : "invoice_ready",
+    subject: input.reminder
+      ? `Reminder: invoice ${input.label} from ${input.company}`
+      : `Invoice ${input.label} from ${input.company}`,
+    lines: [
+      `Hi ${input.name},`,
+      input.reminder
+        ? `This is a reminder that invoice ${input.label} for ${input.what} is still open: ${input.balance}. ${input.due}.`
+        : `Here is invoice ${input.label} for ${input.what}: ${input.balance}. ${input.due}.`,
+      input.reportHeld
+        ? "The link shows the invoice, how to pay and the PDF. Your service report is released to you as soon as the invoice is paid in full."
+        : "The link shows the invoice, how to pay and the PDF.",
+    ],
+    button: { label: "See the invoice", url: input.url },
+    text: input.reminder
+      ? `${input.company}: reminder, invoice ${input.label} is open, ${input.balance}. ${input.due}. See it: {link}`
+      : `${input.company}: invoice ${input.label} for ${input.what}, ${input.balance}. ${input.due}. See it: {link}`,
+  };
+}
+
+export function paymentReceived(input: {
+  company: string;
+  name: string;
+  label: string;
+  amount: string;
+  /** "in cash", "by check". */
+  how: string;
+  /** How many service reports come with it. */
+  reports: number;
+  url: string;
+  /** The office sends the reports again. */
+  again: boolean;
+}): MessageContent {
+  const reports =
+    input.reports === 0
+      ? []
+      : [
+          input.reports === 1
+            ? "Your service report is attached. It is also on the link below."
+            : `Your ${input.reports} service reports are attached. They are also on the link below.`,
+        ];
+  return {
+    template: input.again ? "reports_again" : "payment_received",
+    subject: input.again
+      ? `Your service report, invoice ${input.label}`
+      : `Payment received, invoice ${input.label}`,
+    lines: [
+      `Hi ${input.name},`,
+      input.again
+        ? `As asked, here again is what belongs to invoice ${input.label}, which is paid in full.`
+        : `Thank you. We received ${input.amount} ${input.how} for invoice ${input.label}, which is now paid in full.`,
+      ...reports,
+    ],
+    button: { label: "See the receipt", url: input.url },
+    text: `${input.company}: invoice ${input.label} is paid in full${input.reports > 0 ? ". Your service report is ready" : ""}: {link}`,
+  };
+}
+
+export function reportReady(input: {
+  company: string;
+  name: string;
+  place: string;
+  servedOn: string;
+  url: string | null;
+}): MessageContent {
+  return {
+    template: "report_ready",
+    subject: `Service report, ${input.place}, ${input.servedOn}`,
+    lines: [
+      `Hi ${input.name},`,
+      `Your service report for ${input.place} from ${input.servedOn} is attached.`,
+      "Please keep it with your grease trap records.",
+    ],
+    ...(input.url && {
+      button: { label: "See the invoice", url: input.url },
+    }),
+    text: `${input.company}: your service report for ${input.place} from ${input.servedOn} is attached to our email.`,
+  };
+}
