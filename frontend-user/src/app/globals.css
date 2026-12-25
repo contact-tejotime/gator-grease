@@ -2002,3 +2002,19 @@ textarea.field {
     min-height: 40px;
   }
 }
+
+/* The box a signature is drawn in. The finger draws instead of scrolling. */
+.signature-canvas {
+  display: block;
+  width: 100%;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* A saved signature, shown where it was drawn. */
+.signature-image {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: contain;
+}

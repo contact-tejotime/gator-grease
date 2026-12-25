@@ -1,5 +1,7 @@
+import { rm } from "node:fs/promises";
 import { createDatabase } from "../src/db/client.ts";
 import { seed } from "../src/db/seed.ts";
+import { createLocalStorage } from "../src/storage/local.ts";
 import { resetTestDatabase } from "./reset-database.ts";
 
 /*
@@ -8,8 +10,13 @@ import { resetTestDatabase } from "./reset-database.ts";
  * email or a text.
  */
 const databaseUrl = await resetTestDatabase(process.env.TEST_DATABASE_URL);
+const UPLOAD_DIR = "./uploads/e2e";
+// The files of the last run belong to records that are gone now.
+await rm(UPLOAD_DIR, { recursive: true, force: true });
 const { db, pool } = createDatabase(databaseUrl, 2);
-await seed(db, "e2e sample password");
+await seed(db, "e2e sample password", {
+  storage: createLocalStorage(UPLOAD_DIR),
+});
 await pool.end();
 
 Object.assign(process.env, {
@@ -18,7 +25,7 @@ Object.assign(process.env, {
   LOG_LEVEL: "warn",
   ADMIN_URL: "http://localhost:3100",
   USER_URL: "http://localhost:3101",
-  UPLOAD_DIR: "./uploads/e2e",
+  UPLOAD_DIR,
   SMTP_HOST: "",
   TWILIO_ACCOUNT_SID: "",
 });

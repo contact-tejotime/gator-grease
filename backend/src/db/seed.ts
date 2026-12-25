@@ -3,14 +3,18 @@ import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { hashPassword, hashToken, newToken } from "../lib/crypto.ts";
 import type { Role } from "../lib/roles.ts";
 import { emailAddress } from "../http/validation.ts";
+import { createLocalStorage } from "../storage/local.ts";
+import type { Storage } from "../storage/storage.ts";
 import { createDatabase, type Database, type Transaction } from "./client.ts";
 import { addSampleCustomers } from "./sample/customers.ts";
 import { addSampleJobs, addSamplePrices } from "./sample/jobs.ts";
+import { addSampleReports } from "./sample/reports.ts";
 import { addSampleScheduling } from "./sample/scheduling.ts";
 import {
   authTokens,
   companies,
   customers,
+  forms,
   jobs,
   messages,
   priceListItems,
@@ -172,7 +176,7 @@ async function addSampleCompany(
 type SampleStep = {
   name: string;
   isEmpty: (tx: Transaction, companyId: string) => Promise<boolean>;
-  add: (tx: Transaction, companyId: string) => Promise<void>;
+  add: (tx: Transaction, companyId: string, storage: Storage) => Promise<void>;
 };
 
 const emptyTable =
@@ -198,6 +202,11 @@ const STEPS: SampleStep[] = [
     isEmpty: emptyTable(trucks),
     add: addSampleScheduling,
   },
+  {
+    name: "forms and service reports",
+    isEmpty: emptyTable(forms),
+    add: addSampleReports,
+  },
 ];
 
 /**
@@ -207,7 +216,10 @@ const STEPS: SampleStep[] = [
 export async function seed(
   db: Database,
   password: string,
-  people = SAMPLE_PEOPLE,
+  {
+    people = SAMPLE_PEOPLE,
+    storage,
+  }: { people?: SamplePerson[]; storage: Storage },
 ): Promise<string[]> {
   const passwordHash = await hashPassword(password);
 
@@ -224,7 +236,7 @@ export async function seed(
     }
     for (const step of STEPS) {
       if (!(await step.isEmpty(tx, companyId))) continue;
-      await step.add(tx, companyId);
+      await step.add(tx, companyId, storage);
       added.push(step.name);
     }
     return added;
@@ -232,7 +244,8 @@ export async function seed(
 }
 
 if (import.meta.main) {
-  const { DATABASE_URL, SEED_PASSWORD, SEED_EMAILS, NODE_ENV } = process.env;
+  const { DATABASE_URL, SEED_PASSWORD, SEED_EMAILS, NODE_ENV, UPLOAD_DIR } =
+    process.env;
   if (NODE_ENV === "production") {
     throw new Error(
       "Sample data is for development. It is never added in production.",
@@ -245,7 +258,10 @@ if (import.meta.main) {
   const people = samplePeople(SEED_EMAILS);
   const { db, pool } = createDatabase(DATABASE_URL, 2);
   try {
-    const added = await seed(db, SEED_PASSWORD, people);
+    const added = await seed(db, SEED_PASSWORD, {
+      people,
+      storage: createLocalStorage(UPLOAD_DIR || "./uploads"),
+    });
     console.log(
       added.length > 0
         ? `Sample data added: ${added.join(", ")}. Logins: ${people

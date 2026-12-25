@@ -15,6 +15,7 @@ import { TemplateSettings } from "@/components/settings/TemplateSettings";
 import { TruckSettings } from "@/components/settings/TruckSettings";
 import { PageHead, PageSkeleton, Tab, Tabs } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api";
+import type { FormSummary } from "@/lib/forms";
 import type { JobTemplate, PriceItem } from "@/lib/jobs";
 import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
@@ -87,12 +88,18 @@ async function Prices({ isOwner }: { isOwner: boolean }) {
 }
 
 async function Templates({ isOwner }: { isOwner: boolean }) {
-  const [{ templates }, { items }] = await Promise.all([
+  const [{ templates }, { items }, { forms }] = await Promise.all([
     apiGet<{ templates: JobTemplate[] }>("/job-templates"),
     apiGet<{ items: PriceItem[] }>("/price-list"),
+    apiGet<{ forms: FormSummary[] }>("/forms"),
   ]);
   return (
-    <TemplateSettings templates={templates} prices={items} canEdit={isOwner} />
+    <TemplateSettings
+      templates={templates}
+      prices={items}
+      forms={forms}
+      canEdit={isOwner}
+    />
   );
 }
 

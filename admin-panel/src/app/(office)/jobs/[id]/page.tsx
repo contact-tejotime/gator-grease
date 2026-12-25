@@ -4,6 +4,7 @@ import { JobCard } from "@/components/jobs/JobCard";
 import { JobEditor } from "@/components/jobs/JobEditor";
 import { PageSkeleton } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api";
+import type { JobPhotos, ReportView } from "@/lib/forms";
 import type { JobRecord, JobTemplate, PriceItem } from "@/lib/jobs";
 import { one } from "@/lib/query";
 
@@ -38,12 +39,22 @@ async function JobContent({ params, searchParams }: PageProps<"/jobs/[id]">) {
       />
     );
   }
+  const tab = one((await searchParams).tab) ?? "overview";
+  const path = `/jobs/${encodeURIComponent(id)}`;
   return (
     <JobCard
       record={record}
       prices={items}
       timeZone={user.company.timeZone}
-      tab={one((await searchParams).tab) ?? "overview"}
+      tab={tab}
+      report={
+        tab === "report"
+          ? await apiGet<ReportView>(`${path}/report`)
+          : undefined
+      }
+      photos={
+        tab === "photos" ? await apiGet<JobPhotos>(`${path}/photos`) : undefined
+      }
     />
   );
 }

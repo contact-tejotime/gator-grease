@@ -1,3 +1,4 @@
+import type { ReportProgress } from "./report";
 import type { Tone } from "@/components/ui";
 import type { Frequency } from "./words";
 
@@ -110,6 +111,8 @@ export type TechJob = {
     note: string | null;
     at: string;
   } | null;
+  /** The service report, once the job has started. */
+  report: ReportProgress | null;
   timeZone: string;
 };
 

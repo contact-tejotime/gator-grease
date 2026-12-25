@@ -206,9 +206,10 @@ describe("sample data", () => {
   });
 
   it("is added once, with every role", async () => {
-    const added = await seed(test.db, "sample password");
+    const { storage } = test.context;
+    const added = await seed(test.db, "sample password", { storage });
     expect(added.slice(0, 2)).toEqual(["company and people", "customers"]);
-    expect(await seed(test.db, "sample password")).toEqual([]);
+    expect(await seed(test.db, "sample password", { storage })).toEqual([]);
     const people = await test.db
       .select({ name: users.name, status: users.status })
       .from(users)

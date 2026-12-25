@@ -76,6 +76,11 @@ const rules: FileRule[] = [
     ),
 ];
 
+/** Lets a module say who else may open the files of its records. */
+export function addFileRule(rule: FileRule): void {
+  rules.push(rule);
+}
+
 /** Finds a file the person may see. Hidden files look like missing ones. */
 export async function openFile(
   context: AppContext,

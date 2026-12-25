@@ -945,6 +945,7 @@ describe("contracts", () => {
     });
     expect(made.status).toBe(201);
     const contract = made.body as Json & {
+      id: string;
       visits: { startsAt: string | null; bookingStatus: string | null }[];
       nextVisitOn: string;
       status: string;
@@ -960,8 +961,13 @@ describe("contracts", () => {
     expect(first?.startsAt).toBe(
       zonedMoment(workday(10), "08:00", TZ).toISOString(),
     );
-    // Running the daily job again makes nothing new.
-    expect(await planContractVisits(test.context)).toBe(0);
+    // Running the daily job again makes nothing new. It plans every company,
+    // so other test files may give it work: look at this contract only.
+    await planContractVisits(test.context);
+    const again = (await office("get", `/contracts/${contract.id}`))
+      .body as typeof contract;
+    expect(again.visits).toHaveLength(contract.visits.length);
+    expect(again.nextVisitOn).toBe(contract.nextVisitOn);
   });
 
   it("comes out of an accepted repeat quote, not signed yet", async () => {

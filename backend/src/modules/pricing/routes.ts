@@ -40,6 +40,8 @@ const templateFields = z.strictObject({
   addsCleaningPrice: z.boolean(),
   createsManifest: z.boolean(),
   durationMinutes: z.int().min(15, "Use at least 15 minutes.").max(1440),
+  /** The service report the technician fills in. */
+  formId: z.uuid("Choose a form.").nullable().optional(),
   lines: z
     .array(
       z.strictObject({

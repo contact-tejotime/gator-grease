@@ -41,4 +41,11 @@ export const routes = {
   editCustomer: (id: string) => `/customers/${id}/edit`,
   newLocation: (customerId: string) => `/customers/${customerId}/locations/new`,
   location: (id: string) => `/locations/${id}`,
+
+  forms: "/forms",
+  form: (id: string) => `/forms/${id}`,
+  /** Files the API makes: the browser opens them through the proxy. */
+  reportPdf: (jobId: string) => `/api/v1/jobs/${jobId}/report/pdf`,
+  photosZip: (jobId: string) => `/api/v1/jobs/${jobId}/photos.zip`,
+  formExport: (id: string) => `/api/v1/forms/${id}/export`,
 } as const;

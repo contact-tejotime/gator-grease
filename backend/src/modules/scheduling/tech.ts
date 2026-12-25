@@ -23,6 +23,8 @@ import {
   requireJob,
 } from "../jobs/service.ts";
 import { createRecordLink, openRecordLink } from "../links/service.ts";
+import { reportProgress } from "../reports/progress.ts";
+import { ensureReport } from "../reports/service.ts";
 import { bookingsBetween, describeBookings } from "./bookings.ts";
 import { LIVE_STATUSES } from "./common.ts";
 import { ownBookingOf, REASON_WORDS } from "./handbacks.ts";
@@ -164,6 +166,7 @@ export async function readTechJob(
     handBack: handBack
       ? { ...handBack, reasonLabel: REASON_WORDS[handBack.reason] }
       : null,
+    report: await reportProgress(db, jobId),
     timeZone: company.timeZone,
   };
 }
@@ -254,6 +257,7 @@ export async function startVisit(
       .set({ status: "on_site", startedAt: context.now() })
       .where(eq(bookings.id, booking.id));
     await setStatus(context, tx, job, "in_progress", user, "Started on site.");
+    await ensureReport(context, tx, job, user.id);
   });
 }
 

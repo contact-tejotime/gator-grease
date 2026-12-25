@@ -1,3 +1,4 @@
+import type { ReportProgress } from "./forms";
 import type { Tone } from "@/components/ui";
 import type { ContractStatus } from "./contracts";
 import type { Customer, Location } from "./customers";
@@ -43,6 +44,8 @@ export type JobTemplate = {
   addsCleaningPrice: boolean;
   createsManifest: boolean;
   durationMinutes: number;
+  /** The service report the technician fills in. Null: the first form. */
+  formId: string | null;
   lines: { priceItemId: string; quantity: number }[];
 };
 
@@ -129,6 +132,8 @@ export type JobRecord = {
   } | null;
   contract: ContractSummary | null;
   queue: { id: string; name: string } | null;
+  /** The service report, once the technician has started it. */
+  report: ReportProgress | null;
 };
 
 export type ContractSummary = {

@@ -16,6 +16,19 @@ async function get(page: Page, path: string) {
   return (await answer.json()) as Record<string, unknown>;
 }
 
+/** Today in the company's time zone, or the next day the sample data keeps open. */
+function openDay() {
+  const holidays = ["12-25", "01-01", "07-04"];
+  const local = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+  }).format(new Date());
+  const day = new Date(`${local}T12:00:00Z`);
+  while (holidays.includes(day.toISOString().slice(5, 10))) {
+    day.setUTCDate(day.getUTCDate() + 1);
+  }
+  return day.toISOString().slice(0, 10);
+}
+
 type Suggestion = {
   technicianId: string;
   technician: string;
@@ -97,7 +110,7 @@ test("the week and the month", async ({ page }) => {
   await expect(page.getByText(/\d booked/).first()).toBeVisible();
   await expectGoodLayout(page, "dispatch-month");
 
-  await page.goto("/dispatch");
+  await page.goto(`/dispatch?day=${openDay()}`);
   await button(page, "Add disposal run or survey").click();
   await expect(page.getByRole("dialog")).toContainText("Add to the board");
   // Each screen size takes its own slot, so the second run finds it free.

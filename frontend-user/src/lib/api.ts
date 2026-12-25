@@ -33,6 +33,20 @@ async function callApi(path: string): Promise<Response> {
  */
 export async function apiGet<T>(path: string): Promise<T> {
   const response = await callApi(path);
+  return readAnswer<T>(response, path);
+}
+
+/**
+ * Like apiGet, but a 409 gives null: the record is there, it is just not
+ * ready for this page, for example a report before the job starts.
+ */
+export async function apiGetReady<T>(path: string): Promise<T | null> {
+  const response = await callApi(path);
+  if (response.status === 409) return null;
+  return readAnswer<T>(response, path);
+}
+
+async function readAnswer<T>(response: Response, path: string): Promise<T> {
   if (response.status === 401) {
     redirect(loginPath((await headers()).get(PATH_HEADER)));
   }

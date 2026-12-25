@@ -74,3 +74,54 @@ export async function shrinkPhoto(file: Blob): Promise<Blob> {
     return file;
   }
 }
+
+/**
+ * Sends a file and tells how far it is, from 0 to 100, for photos on a weak
+ * signal. It never throws: check "ok". No connection gives the code "offline".
+ */
+export function uploadWithProgress<T>(
+  method: "POST" | "PUT",
+  path: string,
+  file: Blob,
+  name: string,
+  onProgress: (percent: number) => void,
+): Promise<ApiResult<T>> {
+  return new Promise((resolve) => {
+    const request = new XMLHttpRequest();
+    request.open(method, `/api/v1${path}`);
+    request.setRequestHeader("content-type", file.type || "image/jpeg");
+    request.setRequestHeader("x-file-name", encodeURIComponent(name));
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        onProgress(Math.round((event.loaded / event.total) * 100));
+      }
+    };
+    request.onload = () => {
+      let answer: { error?: Partial<ApiFailure> } | null;
+      try {
+        answer = JSON.parse(request.responseText) as {
+          error?: Partial<ApiFailure>;
+        } | null;
+      } catch {
+        answer = null;
+      }
+      if (request.status >= 200 && request.status < 300) {
+        resolve({ ok: true, data: answer as T });
+        return;
+      }
+      resolve({
+        ok: false,
+        error: {
+          ...failure("server_error", "The photo was not saved. Try again."),
+          ...answer?.error,
+        },
+      });
+    };
+    request.onerror = () =>
+      resolve({
+        ok: false,
+        error: failure("offline", "No signal. It sends again by itself."),
+      });
+    request.send(file);
+  });
+}

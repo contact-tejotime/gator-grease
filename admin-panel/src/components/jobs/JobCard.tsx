@@ -24,11 +24,18 @@ import { routes } from "@/lib/routes";
 import { initials, phoneLabel } from "@/lib/user";
 import { date, dateTime as when } from "@/lib/format";
 import { HAND_BACK_REASONS } from "@/lib/scheduling";
+import {
+  REPORT_STATUS,
+  type JobPhotos as JobPhotosView,
+  type ReportView,
+} from "@/lib/forms";
 import { BookingActions } from "./BookingActions";
 import { Diary, DiaryNote } from "./Diary";
 import { JobActions, NextStepAction } from "./JobActions";
 import { JobBilling } from "./JobBilling";
 import { JobDocuments } from "./JobDocuments";
+import { JobPhotos } from "./JobPhotos";
+import { JobReport } from "./JobReport";
 import { ProfitCard } from "./ProfitCard";
 
 type JobCardProps = {
@@ -36,6 +43,9 @@ type JobCardProps = {
   prices: PriceItem[];
   timeZone: string;
   tab: string;
+  /** What the report and photos tabs show, read only for that tab. */
+  report?: ReportView;
+  photos?: JobPhotosView;
 };
 
 const FIRST_STEP = {
@@ -104,9 +114,11 @@ function nextStep(record: JobRecord, timeZone: string) {
       };
     case "in_progress":
       return {
-        title: booking
-          ? `${booking.technician} is on site${booking.startedAt ? ` since ${dateTime(booking.startedAt, timeZone).split(", ")[1]}` : ""}.`
-          : "The technician is on site.",
+        title: `${
+          booking
+            ? `${booking.technician} is on site${booking.startedAt ? ` since ${dateTime(booking.startedAt, timeZone).split(", ")[1]}` : ""}.`
+            : "The technician is on site."
+        }${record.report ? ` Service report: ${record.report.answered} of ${record.report.total} answered.` : ""}`,
         detail:
           "The invoice goes to the customer by itself when the job is completed.",
       };
@@ -116,8 +128,19 @@ function nextStep(record: JobRecord, timeZone: string) {
 }
 
 /** Office 4. Job card. */
-export function JobCard({ record, prices, timeZone, tab }: JobCardProps) {
+export function JobCard({
+  record,
+  prices,
+  timeZone,
+  tab,
+  report,
+  photos,
+}: JobCardProps) {
   const { job, customer, location, diary, stage } = record;
+  const progress = record.report;
+  const photoCount = progress
+    ? Object.values(progress.photos).reduce((sum, count) => sum + count, 0)
+    : 0;
   const status = JOB_STATUS[job.status];
   const next = nextStep(record, timeZone);
   const files = diary.filter((entry) => entry.fileId);
@@ -205,6 +228,26 @@ export function JobCard({ record, prices, timeZone, tab }: JobCardProps) {
           Billing
         </Tab>
         <Tab
+          href={routes.jobTab(job.id, "report")}
+          active={tab === "report"}
+          count={
+            progress
+              ? progress.status === "in_progress"
+                ? `${progress.answered} of ${progress.total}`
+                : "Signed"
+              : undefined
+          }
+        >
+          Service report
+        </Tab>
+        <Tab
+          href={routes.jobTab(job.id, "photos")}
+          active={tab === "photos"}
+          count={photoCount}
+        >
+          Photos
+        </Tab>
+        <Tab
           href={routes.jobTab(job.id, "diary")}
           active={tab === "diary"}
           count={diary.length}
@@ -235,6 +278,10 @@ export function JobCard({ record, prices, timeZone, tab }: JobCardProps) {
         </div>
       ) : tab === "documents" ? (
         <JobDocuments jobId={job.id} files={files} timeZone={timeZone} />
+      ) : tab === "report" && report ? (
+        <JobReport jobId={job.id} view={report} />
+      ) : tab === "photos" && photos ? (
+        <JobPhotos jobId={job.id} view={photos} />
       ) : (
         <Overview record={record} prices={prices} timeZone={timeZone} />
       )}
@@ -313,15 +360,25 @@ function Overview({ record, prices, timeZone }: Omit<JobCardProps, "tab">) {
 
 type Output = { title: string; detail: string; state: string; tone: Tone };
 
-function outputsOf({ job, template }: JobRecord): Output[] {
+function outputsOf({ job, template, report }: JobRecord): Output[] {
   const waiting = isOpen(job.status)
     ? { state: "Waiting", tone: "neutral" as const }
     : { state: "Not made", tone: "neutral" as const };
+  const reportState: Pick<Output, "state" | "tone"> = report
+    ? report.status === "in_progress"
+      ? { state: `${report.answered} of ${report.total}`, tone: "blue" }
+      : {
+          state: REPORT_STATUS[report.status].label,
+          tone: REPORT_STATUS[report.status].tone,
+        }
+    : waiting;
   return [
     {
       title: "Service report",
-      detail: "Checklist, measurements, photos and signatures",
-      ...waiting,
+      detail: report?.lockedAt
+        ? `Signed with ${report.totalGallons ?? 0} gallons removed${report.result ? `. ${report.result}` : ""}`
+        : "Checklist, measurements, photos and signatures",
+      ...reportState,
     },
     ...(template.createsManifest
       ? [

@@ -2,6 +2,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
 import { isUniqueViolation, type Executor } from "../../db/client.ts";
 import {
+  forms,
   jobTemplateLines,
   jobTemplates,
   priceListItems,
@@ -183,7 +184,7 @@ export type TemplateInput = Pick<
   | "addsCleaningPrice"
   | "createsManifest"
   | "durationMinutes"
-> & { lines: TemplateLine[] };
+> & { formId?: string | null; lines: TemplateLine[] };
 
 export async function listTemplates(
   executor: Executor,
@@ -244,6 +245,23 @@ export async function saveTemplate(
   const { companyId } = user;
   const { lines, archived, ...details } = input;
   return db.transaction(async (tx) => {
+    if (details.formId) {
+      const [form] = await tx
+        .select({ id: forms.id })
+        .from(forms)
+        .where(
+          and(
+            eq(forms.companyId, companyId),
+            eq(forms.id, details.formId),
+            isNull(forms.archivedAt),
+          ),
+        );
+      if (!form) {
+        throw badRequest("Check the marked fields.", {
+          formId: "This form does not exist.",
+        });
+      }
+    }
     if (lines) {
       const known = new Set(
         (await listPrices(tx, companyId)).map((item) => item.id),

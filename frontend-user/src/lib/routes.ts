@@ -9,6 +9,14 @@ export const routes = {
     today: "/tech",
     job: (id: string) => `/tech/jobs/${id}`,
     handBack: (id: string) => `/tech/jobs/${id}/hand-back`,
+    /** One question of the service report, by its number. */
+    report: (id: string, question?: number | null) =>
+      question
+        ? `/tech/jobs/${id}/report?q=${question}`
+        : `/tech/jobs/${id}/report`,
+    photos: (id: string, stage: string) => `/tech/jobs/${id}/photos/${stage}`,
+    sign: (id: string) => `/tech/jobs/${id}/sign`,
+    done: (id: string) => `/tech/jobs/${id}/done`,
   },
   customer: {
     portal: "/portal",

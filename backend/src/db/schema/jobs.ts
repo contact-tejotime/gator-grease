@@ -20,7 +20,8 @@ import { customers, locations } from "./customers.ts";
 
 /*
  * Module 3: prices, job templates, jobs, quotes, private links, the diary.
- * Module 4 adds queues and contracts here, because a job points at them.
+ * Module 4 adds queues and contracts here, because a job points at them, and
+ * module 5 adds forms, because a job template points at one.
  */
 
 export const jobCategory = pgEnum("job_category", [
@@ -72,6 +73,27 @@ export const priceListItems = pgTable(
   ],
 );
 
+/** A form the owner builds: its name and badge stay, the questions live in versions. */
+export const forms = pgTable(
+  "forms",
+  {
+    ...identity(),
+    companyId: uuid("company_id")
+      .notNull()
+      .references(() => companies.id),
+    name: text("name").notNull(),
+    /** Shown on jobs that need this form: "Service report". */
+    badge: text("badge").notNull(),
+    archivedAt: moment("archived_at"),
+  },
+  (table) => [
+    unique("forms_company_id_id_key").on(table.companyId, table.id),
+    uniqueIndex("forms_name_key")
+      .on(table.companyId, sql`lower(${table.name})`)
+      .where(sql`${table.archivedAt} is null`),
+  ],
+);
+
 /** What a new job starts from. */
 export const jobTemplates = pgTable(
   "job_templates",
@@ -90,9 +112,16 @@ export const jobTemplates = pgTable(
     addsCleaningPrice: boolean("adds_cleaning_price").notNull().default(true),
     createsManifest: boolean("creates_manifest").notNull().default(true),
     durationMinutes: integer("duration_minutes").notNull().default(60),
+    /** The service report the technician fills in. Empty: no report. */
+    formId: uuid("form_id"),
     archivedAt: moment("archived_at"),
   },
   (table) => [
+    foreignKey({
+      name: "job_templates_form_fk",
+      columns: [table.companyId, table.formId],
+      foreignColumns: [forms.companyId, forms.id],
+    }),
     unique("job_templates_company_id_id_key").on(table.companyId, table.id),
   ],
 );

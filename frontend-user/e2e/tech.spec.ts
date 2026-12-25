@@ -59,7 +59,7 @@ test("the technician's day: on my way, start, and the customer follows", async (
   await page.goto(`/tech/jobs/${jobId}`);
   await page.getByRole("button", { name: "Start job" }).click();
   await expect(
-    page.getByText("The service report opens here with the next update."),
+    page.getByRole("link", { name: "Continue service report" }),
   ).toBeVisible();
   await page.goto(trackPath);
   await expect(

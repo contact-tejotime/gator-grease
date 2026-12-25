@@ -40,6 +40,10 @@ export const officeNav: NavGroup[] = [
     ],
   },
   {
+    label: "Compliance",
+    items: [{ label: "Forms", href: routes.forms, icon: "form" }],
+  },
+  {
     label: "Admin",
     items: [{ label: "Settings", href: routes.settings, icon: "settings" }],
   },

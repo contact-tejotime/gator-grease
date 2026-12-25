@@ -22,17 +22,20 @@ import {
   type JobTemplate,
   type PriceItem,
 } from "@/lib/jobs";
+import type { FormSummary } from "@/lib/forms";
 import { useAction } from "@/lib/useAction";
 
 type TemplateSettingsProps = {
   templates: JobTemplate[];
   prices: PriceItem[];
+  forms: FormSummary[];
   canEdit: boolean;
 };
 
 export function TemplateSettings({
   templates,
   prices,
+  forms,
   canEdit,
 }: TemplateSettingsProps) {
   const [open, setOpen] = useState<Partial<JobTemplate> | null>(null);
@@ -60,7 +63,8 @@ export function TemplateSettings({
               {durationLabel(template.durationMinutes)} on site.{" "}
               {template.addsCleaningPrice
                 ? "Price by trap size."
-                : "Price by hand."}
+                : "Price by hand."}{" "}
+              Report: {formName(forms, template.formId)}.
             </span>
           </div>
           {template.createsManifest && <Pill tone="green">Manifest</Pill>}
@@ -79,6 +83,7 @@ export function TemplateSettings({
         <TemplateDialog
           template={open}
           prices={prices}
+          forms={forms}
           onClose={() => setOpen(null)}
         />
       )}
@@ -86,13 +91,21 @@ export function TemplateSettings({
   );
 }
 
+/** The form a template's jobs use: its own, or else the first one. */
+function formName(forms: FormSummary[], formId: string | null): string {
+  const form = forms.find((item) => item.id === formId) ?? forms[0];
+  return form?.name ?? "the standard service report";
+}
+
 function TemplateDialog({
   template,
   prices,
+  forms,
   onClose,
 }: {
   template: Partial<JobTemplate>;
   prices: PriceItem[];
+  forms: FormSummary[];
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -121,6 +134,7 @@ function TemplateDialog({
           durationMinutes: form.number("durationMinutes"),
           addsCleaningPrice: form.checked("addsCleaningPrice"),
           createsManifest: form.checked("createsManifest"),
+          formId: form.text("formId") || null,
           lines: form.all("items").map((priceItemId) => ({
             priceItemId,
             quantity: quantities.get(priceItemId) ?? 1,
@@ -190,6 +204,23 @@ function TemplateDialog({
                 {DURATIONS.map((minutes) => (
                   <option key={minutes} value={minutes}>
                     {durationLabel(minutes)}
+                  </option>
+                ))}
+              </SelectField>
+              <SelectField
+                label="Service report form"
+                name="formId"
+                defaultValue={template.formId ?? ""}
+                error={errors.formId}
+              >
+                <option value="">
+                  {forms[0]
+                    ? `The first form: ${forms[0].name}`
+                    : "The standard service report"}
+                </option>
+                {forms.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
                   </option>
                 ))}
               </SelectField>

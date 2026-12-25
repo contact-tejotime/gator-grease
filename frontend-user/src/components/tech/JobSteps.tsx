@@ -6,22 +6,12 @@ import { time } from "@/lib/format";
 import { routes } from "@/lib/routes";
 import { clockIn, clockLabel, techPath, type TechJob } from "@/lib/scheduling";
 import { useAction } from "@/lib/useAction";
-
-const LATER = [
-  "Before photos",
-  "Measurements and gallons",
-  "Cleaning checklist",
-  "After photos",
-  "Customer signature",
-];
+import { TrapSizeCheck } from "./TrapSizeCheck";
 
 /** Every minute from 5 to 90 minutes ahead, in steps of 5. */
 const AHEAD = Array.from({ length: 18 }, (_, index) => (index + 1) * 5);
 
-/**
- * The steps of a visit. On my way and Start job work here; the service
- * report steps open with the next module.
- */
+/** The steps of a visit, from On my way to Sign and complete. */
 export function JobSteps({ view }: { view: TechJob }) {
   const { job, booking, timeZone } = view;
   const { run, busy, error, clearError } = useAction();
@@ -108,23 +98,101 @@ export function JobSteps({ view }: { view: TechJob }) {
       >
         <span className="fw-semibold">Start job</span>
       </CheckRow>
-      {LATER.map((label, index) => (
-        <CheckRow
-          key={label}
-          checked={false}
-          current={onSite && index === 0 && status !== "done"}
-        >
-          <span className="fw-semibold">{label}</span>
-        </CheckRow>
-      ))}
-      <p className="muted">
-        {onSite
-          ? "The service report opens here with the next update."
-          : "Tap On my way when you leave, and Start job when you are on site."}
-      </p>
+      <ReportSteps view={view} />
+      {!onSite && (
+        <p className="muted">
+          Tap On my way when you leave, and Start job when you are on site.
+        </p>
+      )}
+      {onSite && view.traps.some((trap) => trap.capacityEstimated) && (
+        <TrapSizeCheck traps={view.traps} />
+      )}
       {canHandBack && (
         <Button variant="secondary" href={routes.tech.handBack(job.id)} block>
           Cannot do this job
+        </Button>
+      )}
+    </>
+  );
+}
+
+/**
+ * The service report steps. They open when the job starts; each one goes to
+ * its question of the report.
+ */
+function ReportSteps({ view }: { view: TechJob }) {
+  const { job, report } = view;
+  if (!report) {
+    return (
+      <>
+        {[
+          "Before photos",
+          "Service report",
+          "After photos",
+          "Sign and complete",
+        ].map((label) => (
+          <CheckRow key={label} checked={false}>
+            <span className="fw-semibold">{label}</span>
+          </CheckRow>
+        ))}
+      </>
+    );
+  }
+  const locked = report.status !== "in_progress";
+  const steps = [
+    {
+      label: "Before photos",
+      done: report.photos.before > 0 && report.damage.before,
+      detail: `${report.photos.before} taken${report.damage.before ? "" : ", damage question open"}`,
+      href: routes.tech.report(job.id, report.positions.before),
+      shown: report.positions.before !== null,
+    },
+    {
+      label: "Service report",
+      done:
+        locked || report.next === null || report.next === report.positions.sign,
+      detail: `${report.answered} of ${report.total} answered`,
+      href: routes.tech.report(job.id, report.next),
+      shown: true,
+    },
+    {
+      label: "After photos",
+      done: report.photos.after > 0 && report.damage.after,
+      detail: `${report.photos.after} taken${report.damage.after ? "" : ", damage question open"}`,
+      href: routes.tech.report(job.id, report.positions.after),
+      shown: report.positions.after !== null,
+    },
+    {
+      label: "Sign and complete",
+      done: locked,
+      detail: locked ? "Signed and locked" : "Hauler and customer",
+      href: locked ? routes.tech.done(job.id) : routes.tech.sign(job.id),
+      shown: true,
+    },
+  ].filter((step) => step.shown);
+  const current = locked ? -1 : steps.findIndex((step) => !step.done);
+  return (
+    <>
+      {steps.map((step, index) => (
+        <CheckRow
+          key={step.label}
+          checked={step.done}
+          current={index === current}
+          href={step.href}
+        >
+          <span className="grow">
+            <span className="fw-semibold">{step.label}</span>
+            <span className="subline">{step.detail}</span>
+          </span>
+        </CheckRow>
+      ))}
+      {locked ? (
+        <Button href={routes.tech.done(job.id)} block>
+          See what was saved
+        </Button>
+      ) : (
+        <Button href={routes.tech.report(job.id, report.next)} block>
+          Continue service report
         </Button>
       )}
     </>

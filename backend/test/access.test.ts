@@ -181,6 +181,33 @@ describe("route rules", () => {
         "post /contracts/:id/end",
         "put /contracts/:id/agreement",
       ].map((name) => `${name}: owner, office`),
+      // Forms: the office may read them, only the owner changes them.
+      "get /forms: owner, office",
+      "post /forms: owner",
+      "get /forms/:id: owner, office",
+      "put /forms/:id: owner",
+      "post /forms/:id/duplicate: owner",
+      "delete /forms/:id: owner",
+      "get /forms/:id/export: owner, office",
+      ...[
+        "get /tech/jobs/:id/report",
+        "put /tech/jobs/:id/report/answers/:questionId",
+        "put /tech/jobs/:id/damage-notes/:stage",
+        "post /tech/jobs/:id/photos",
+        "patch /tech/photos/:id",
+        "delete /tech/photos/:id",
+        "post /tech/traps/:id/confirm-size",
+        "put /tech/jobs/:id/signatures/:role",
+        "post /tech/jobs/:id/complete",
+        "get /tech/jobs/:id/summary",
+      ].map((name) => `${name}: technician`),
+      ...[
+        "get /jobs/:id/report",
+        "get /jobs/:id/report/pdf",
+        "get /jobs/:id/photos",
+        "get /jobs/:id/photos.zip",
+        "post /jobs/:id/photos",
+      ].map((name) => `${name}: owner, office`),
     ]);
   });
 

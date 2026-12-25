@@ -54,8 +54,8 @@ export function LiveVisit({ token, first }: { token: string; first: Visit }) {
                 Arrives about {time(visit.arrivesAt, tz)}
               </b>
               <span className="muted">
-                Booked for {dateTime(visit.startsAt, tz)}. This page updates
-                by itself.
+                Booked for {dateTime(visit.startsAt, tz)}. This page updates by
+                itself.
               </span>
             </>
           ) : visit.status === "on_site" && visit.startedAt ? (
