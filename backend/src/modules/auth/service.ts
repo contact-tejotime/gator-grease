@@ -1,6 +1,11 @@
 import { eq } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
-import { authTokens, companies, users } from "../../db/schema/index.ts";
+import {
+  authTokens,
+  companies,
+  customers,
+  users,
+} from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
 import {
   hashPassword,
@@ -132,6 +137,13 @@ export async function describeCurrentUser(
     .where(eq(users.id, current.id));
   if (!row) throw unauthorized();
 
+  const [customer] = current.customerId
+    ? await db
+        .select({ id: customers.id, name: customers.name })
+        .from(customers)
+        .where(eq(customers.id, current.customerId))
+    : [];
+
   return {
     id: current.id,
     name: row.name,
@@ -144,5 +156,9 @@ export async function describeCurrentUser(
       phone: row.companyPhone,
       timeZone: row.timeZone,
     },
+    /** The customer a portal login belongs to, or the one being looked at. */
+    customer: customer ?? null,
+    /** Office staff looking at a customer's portal. */
+    readOnly: current.readOnly,
   };
 }

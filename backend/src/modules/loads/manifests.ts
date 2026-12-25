@@ -15,6 +15,7 @@ import {
   users,
 } from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
+import { isPlaceholder } from "../../lib/placeholders.ts";
 import { dateLabel, localDate } from "../../lib/dates.ts";
 import { ApiError, conflict, notFound } from "../../lib/errors.ts";
 import { manifestCopy } from "../../messages/templates.ts";
@@ -325,13 +326,6 @@ async function recipientsOf(
 }
 
 /** What the state asks for that is still blank. */
-/**
- * A value the sample data or a template left to fill in, like "[NUMBER]".
- * The state would get it as it is, so it counts as missing.
- */
-export const isPlaceholder = (value: unknown): value is string =>
-  typeof value === "string" && /^\[[^\]]+\]$/.test(value.trim());
-
 export function missingOf(
   printed: PrintedManifest,
   recipients: Recipients,

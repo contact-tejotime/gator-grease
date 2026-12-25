@@ -12,7 +12,7 @@ import type { CurrentUser } from "../../http/route.ts";
 import { addDays, timeLabel, zonedMoment } from "../../lib/dates.ts";
 import { conflict, notFound } from "../../lib/errors.ts";
 import { onMyWay as onMyWayWords } from "../../messages/templates.ts";
-import { loadCompany, todayOf } from "../company/company.ts";
+import { customerContact, loadCompany, todayOf } from "../company/company.ts";
 import { requireLocation, trapsOf } from "../customers/service.ts";
 import { totalsOf } from "../pricing/rules.ts";
 import { setStatus } from "../jobs/actions.ts";
@@ -305,11 +305,7 @@ export async function readVisit(context: AppContext, token: string) {
     .from(users)
     .where(eq(users.id, booking.technicianId));
   return {
-    company: {
-      name: company.name,
-      phone: company.phone,
-      timeZone: company.timeZone,
-    },
+    company: customerContact(company),
     place: `${location.name}, ${location.address}, ${location.city}`,
     description: job.description,
     technician: {

@@ -2028,3 +2028,35 @@ textarea.field {
   border-radius: var(--radius-sm);
   background: var(--color-surface-subtle);
 }
+
+/* Office staff looking at a customer's portal: whose it is, and the way out. */
+.looking-on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 10px 32px;
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+  border-bottom: 1px solid var(--color-notice-panel-border);
+}
+
+@media (max-width: 799px) {
+  .looking-on {
+    padding: 10px 16px;
+  }
+}
+
+@media (max-width: 799px) {
+  /* The documents of a visit on a phone: big enough to tap, on the right. */
+  .doc-links {
+    justify-content: flex-end;
+  }
+
+  .doc-links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+}

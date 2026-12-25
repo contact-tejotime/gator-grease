@@ -159,6 +159,33 @@ export function quoteQuestion(input: {
   };
 }
 
+/* ---------- The customer portal: to the office ---------- */
+
+export function serviceRequested(input: {
+  company: string;
+  customer: string;
+  place: string;
+  note: string;
+  urgent: boolean;
+  /** "mornings", "afternoons" or "any time". */
+  preferredTime: string | null;
+  url: string;
+}): MessageContent {
+  return {
+    template: "service_request",
+    subject: `${input.urgent ? "Urgent: " : ""}Service request from ${input.customer}, ${input.place}`,
+    lines: [
+      input.urgent
+        ? `${input.customer} asks for a visit at ${input.place}. They say it is urgent: the trap is backing up.`
+        : `${input.customer} asks for a visit at ${input.place}.`,
+      input.note,
+      ...(input.preferredTime ? [`Best time: ${input.preferredTime}.`] : []),
+    ],
+    button: { label: "Open the request", url: input.url },
+    text: `Service request from ${input.customer}, ${input.place}: {link}`,
+  };
+}
+
 /* ---------- Visits: to customers ---------- */
 
 export function visitBooked(input: {

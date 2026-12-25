@@ -5,7 +5,7 @@ import type { CurrentUser } from "../../http/route.ts";
 import { whenLabel, type DateString } from "../../lib/dates.ts";
 import { badRequest, conflict } from "../../lib/errors.ts";
 import { timesOffered } from "../../messages/templates.ts";
-import { loadCompany } from "../company/company.ts";
+import { customerContact, loadCompany } from "../company/company.ts";
 import { requireLocation } from "../customers/service.ts";
 import { writeDiary } from "../jobs/diary.ts";
 import { tellCustomer, type Delivery } from "../jobs/notify.ts";
@@ -129,6 +129,15 @@ export async function offerTimes(
 /** What the customer sees from the link. */
 export async function readOffers(context: AppContext, token: string) {
   const { companyId, recordId } = await openRecordLink(context, "times", token);
+  return readOffersOf(context, companyId, recordId);
+}
+
+/** The times offered for one job: from the link, or in the portal. */
+export async function readOffersOf(
+  context: AppContext,
+  companyId: string,
+  recordId: string,
+) {
   const { db } = context;
   const [company, job] = await Promise.all([
     loadCompany(db, companyId),
@@ -155,11 +164,7 @@ export async function readOffers(context: AppContext, token: string) {
   const chosen = offers.find((offer) => offer.status === "chosen") ?? null;
   const booking = await openBookingOf(db, recordId);
   return {
-    company: {
-      name: company.name,
-      phone: company.phone,
-      timeZone: company.timeZone,
-    },
+    company: customerContact(company),
     number: job.number,
     place: `${location.name}, ${location.address}, ${location.city}`,
     description: job.description,
@@ -185,13 +190,27 @@ export async function readOffers(context: AppContext, token: string) {
   };
 }
 
-/** The customer picks a time: it is booked at once. */
+/** The customer picks a time from the link: it is booked at once. */
 export async function chooseOffer(
   context: AppContext,
   token: string,
   offerId: string,
 ): Promise<void> {
   const { companyId, recordId } = await openRecordLink(context, "times", token);
+  await chooseOfferOf(context, companyId, recordId, offerId, null);
+}
+
+/**
+ * Books the time a customer chose. The author is the portal login who chose
+ * it; from the link it is the customer's billing name.
+ */
+export async function chooseOfferOf(
+  context: AppContext,
+  companyId: string,
+  recordId: string,
+  offerId: string,
+  chosenBy: { name: string } | null,
+): Promise<void> {
   await context.db.transaction(async (tx) => {
     const job = await lockJob(tx, companyId, recordId);
     const [offer] = await tx
@@ -225,7 +244,7 @@ export async function chooseOffer(
     const truck = offer.truckId
       ? await requireTruck(tx, companyId, offer.truckId)
       : null;
-    const author = { name: customer.billingName ?? customer.name };
+    const author = chosenBy ?? { name: customer.billingName ?? customer.name };
     const booking = await insertBooking(context, tx, {
       companyId,
       job,
@@ -267,7 +286,7 @@ export async function chooseOffer(
       jobId: job.id,
       kind: "customer",
       author,
-      text: `Chose ${whenLabel(offer.startsAt, company.timeZone)} from the offered times.`,
+      text: `Chose ${whenLabel(offer.startsAt, company.timeZone)} from the offered times${chosenBy ? " in the portal" : ""}.`,
     });
     await tellTechnician(context, tx, {
       company,

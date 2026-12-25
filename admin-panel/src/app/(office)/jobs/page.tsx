@@ -3,6 +3,10 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SavedViews, type SavedView } from "@/components/jobs/SavedViews";
 import {
+  ServiceRequests,
+  type ServiceRequest,
+} from "@/components/jobs/ServiceRequests";
+import {
   Button,
   Chip,
   EmptyState,
@@ -78,11 +82,12 @@ export default function JobsPage(props: PageProps<"/jobs">) {
 
 async function Jobs({ searchParams }: PageProps<"/jobs">) {
   const search = await searchParams;
-  const [user, list, { views }, { staff }] = await Promise.all([
+  const [user, list, { views }, { staff }, { requests }] = await Promise.all([
     getCurrentUser(),
     apiGet<List>(`/jobs${pick(search, [...FILTERS, "page"])}`),
     apiGet<{ views: SavedView[] }>("/saved-views?page=jobs"),
     apiGet<{ staff: StaffMember[] }>("/staff"),
+    apiGet<{ requests: ServiceRequest[] }>("/service-requests"),
   ]);
   const technicians = staff.filter((person) =>
     person.roles.includes("technician"),
@@ -107,6 +112,9 @@ async function Jobs({ searchParams }: PageProps<"/jobs">) {
           <Icon name="plus" /> New job
         </Button>
       </PageHead>
+      {requests.length > 0 && (
+        <ServiceRequests requests={requests} timeZone={timeZone} />
+      )}
       <Tabs label="Job views">
         {Object.entries(VIEWS).map(([name, label]) => (
           <Tab

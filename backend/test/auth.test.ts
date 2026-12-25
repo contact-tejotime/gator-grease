@@ -66,6 +66,8 @@ describe("log in", () => {
         phone: null,
         timeZone: "America/New_York",
       },
+      customer: null,
+      readOnly: false,
     });
   });
 

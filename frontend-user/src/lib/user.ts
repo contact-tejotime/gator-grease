@@ -10,6 +10,10 @@ export type CurrentUser = {
   /** The roles that count on this site. */
   roles: Role[];
   company: { name: string; phone: string | null; timeZone: string };
+  /** The customer of a portal login, or the one the office looks at. */
+  customer: { id: string; name: string } | null;
+  /** Office staff looking at a customer's portal: nothing can be changed. */
+  readOnly: boolean;
 };
 
 /** "+12395550123" reads as "(239) 555-0123". Other countries stay as they are. */

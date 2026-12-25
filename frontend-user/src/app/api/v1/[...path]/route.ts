@@ -22,6 +22,8 @@ const TO_BROWSER = [
   "content-length",
   "content-security-policy",
   "content-type",
+  // The portal's links to a quote, an invoice and the office's look on.
+  "location",
   "retry-after",
   "x-content-type-options",
 ];

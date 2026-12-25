@@ -64,9 +64,11 @@ export async function findSessionUser(
     .select({
       sessionId: sessions.id,
       expiresAt: sessions.expiresAt,
+      viewAsCustomerId: sessions.viewAsCustomerId,
       id: users.id,
       companyId: users.companyId,
       name: users.name,
+      customerId: users.customerId,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -80,12 +82,17 @@ export async function findSessionUser(
     );
   if (!row) return null;
 
-  const roles = rolesOnSite(await loadRoles(db, row.id), site);
+  const allRoles = await loadRoles(db, row.id);
+  // Viewing a customer's portal: only while they still work in the office.
+  const viewing = row.viewAsCustomerId !== null;
+  if (viewing && rolesOnSite(allRoles, "admin").length === 0) return null;
+  const roles: Role[] = viewing ? ["customer"] : rolesOnSite(allRoles, site);
   if (roles.length === 0) return null;
 
   // Someone who uses the site keeps their login: renew it past the half.
+  // Looking at a customer's portal stays short.
   const lifetime = config.sessionDays * DAY;
-  if (row.expiresAt.getTime() - now().getTime() < lifetime / 2) {
+  if (!viewing && row.expiresAt.getTime() - now().getTime() < lifetime / 2) {
     await db
       .update(sessions)
       .set({ expiresAt: new Date(now().getTime() + lifetime) })
@@ -99,6 +106,8 @@ export async function findSessionUser(
     roles,
     site,
     sessionId: row.sessionId,
+    customerId: viewing ? row.viewAsCustomerId : row.customerId,
+    readOnly: viewing,
   };
 }
 

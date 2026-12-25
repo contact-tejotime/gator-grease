@@ -11,6 +11,7 @@ import { addSampleJobs, addSamplePrices } from "./sample/jobs.ts";
 import { addSampleInvoices } from "./sample/invoices.ts";
 import { addSampleReports } from "./sample/reports.ts";
 import { addSampleLoads } from "./sample/loads.ts";
+import { addSampleRequests } from "./sample/portal.ts";
 import { addSampleScheduling } from "./sample/scheduling.ts";
 import {
   authTokens,
@@ -21,6 +22,7 @@ import {
   jobs,
   messages,
   priceListItems,
+  serviceRequests,
   trucks,
   truckLoads,
   userRoles,
@@ -220,6 +222,11 @@ const STEPS: SampleStep[] = [
     name: "invoices and payments",
     isEmpty: emptyTable(invoices),
     add: addSampleInvoices,
+  },
+  {
+    name: "service requests",
+    isEmpty: emptyTable(serviceRequests),
+    add: addSampleRequests,
   },
 ];
 

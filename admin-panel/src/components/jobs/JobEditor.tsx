@@ -19,7 +19,7 @@ import {
   TimelineItem,
 } from "@/components/ui";
 import { addressLine, termsLabel, trapsLabel } from "@/lib/customers";
-import { money } from "@/lib/format";
+import { dateTime, money } from "@/lib/format";
 import {
   CATEGORIES,
   durationLabel,
@@ -43,6 +43,7 @@ type JobEditorProps = {
   initial: JobRecord;
   templates: JobTemplate[];
   prices: PriceItem[];
+  timeZone: string;
 };
 
 const TYPING = 700;
@@ -53,7 +54,12 @@ const STATES = {
 };
 
 /** Office 3. New job and quote. */
-export function JobEditor({ initial, templates, prices }: JobEditorProps) {
+export function JobEditor({
+  initial,
+  templates,
+  prices,
+  timeZone,
+}: JobEditorProps) {
   const router = useRouter();
   const draft = useJobDraft(initial);
   const { record, change } = draft;
@@ -123,6 +129,7 @@ export function JobEditor({ initial, templates, prices }: JobEditorProps) {
       )}
       <div className="split">
         <div className="stack split__main">
+          <CustomerWords entries={initial.diary} timeZone={timeZone} />
           <div className="card stack">
             <div className="spread">
               <h2>1. Customer and location</h2>
@@ -437,6 +444,31 @@ function Choice<T extends string>({
         ))}
       </Segmented>
       {hint && <span className="muted">{hint}</span>}
+    </div>
+  );
+}
+
+/** What the customer wrote, for example a request from the portal. */
+function CustomerWords({
+  entries,
+  timeZone,
+}: {
+  entries: JobRecord["diary"];
+  timeZone: string;
+}) {
+  const said = entries.filter((entry) => entry.kind === "customer");
+  if (said.length === 0) return null;
+  return (
+    <div className="card card--notice stack gap-6">
+      <span className="label">The customer wrote</span>
+      {said.map((entry) => (
+        <p key={entry.id} className="pre-line break-word">
+          {entry.text}
+          <span className="subline">
+            {entry.author}, {dateTime(entry.at, timeZone)}
+          </span>
+        </p>
+      ))}
     </div>
   );
 }

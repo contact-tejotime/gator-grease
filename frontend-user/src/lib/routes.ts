@@ -24,6 +24,15 @@ export const routes = {
   },
   customer: {
     portal: "/portal",
+    /** "Request a service", for one restaurant when it is given. */
+    request: (locationId?: string) =>
+      locationId
+        ? `/portal/request?location=${encodeURIComponent(locationId)}`
+        : "/portal/request",
+    invoices: "/portal/invoices",
+    /** Where the office's look at a customer's portal ends. */
+    viewAsEnded: (left = false) =>
+      left ? "/view-as/ended?left=1" : "/view-as/ended",
     quote: (token: string) => `/quote/${token}`,
     quoteAccepted: (token: string) => `/quote/${token}/accepted`,
     track: (token: string) => `/track/${token}`,

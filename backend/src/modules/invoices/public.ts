@@ -4,13 +4,12 @@ import { invoices, payments } from "../../db/schema/index.ts";
 import { localDate } from "../../lib/dates.ts";
 import { ApiError, notFound } from "../../lib/errors.ts";
 import { invoicePdf } from "../../pdf/invoice.ts";
-import { loadCompany, todayOf } from "../company/company.ts";
+import { customerContact, loadCompany, todayOf } from "../company/company.ts";
 import { requireCustomer } from "../customers/service.ts";
 import { readStored } from "../files/stored.ts";
 import { openRecordLink } from "../links/service.ts";
-import { isPlaceholder } from "../loads/manifests.ts";
 import { storeReportPdf } from "../reports/service.ts";
-import { termsWords } from "./rules.ts";
+import { reportOpen, termsWords } from "./rules.ts";
 import {
   documentOf,
   jobsOfInvoice,
@@ -46,13 +45,6 @@ async function openInvoice(context: AppContext, token: string) {
   return { company, invoice };
 }
 
-/** A report the customer may download: released, on a paid invoice. */
-const reportOpen = (
-  state: string,
-  report: string | null,
-  holdReportUntilPaid: boolean,
-) => report === "sent" && (state === "paid" || !holdReportUntilPaid);
-
 export async function readPublicInvoice(context: AppContext, token: string) {
   const { company, invoice } = await openInvoice(context, token);
   const { db } = context;
@@ -73,13 +65,7 @@ export async function readPublicInvoice(context: AppContext, token: string) {
     .orderBy(asc(payments.paidAt), asc(payments.sequence));
   const open = summary.state !== "paid" && summary.state !== "void";
   return {
-    company: {
-      name: company.name,
-      // A sample "[PHONE]" is not shown to a customer.
-      phone: isPlaceholder(company.phone) ? null : company.phone,
-      email: isPlaceholder(company.email) ? null : company.email,
-      timeZone: company.timeZone,
-    },
+    company: customerContact(company),
     label: summary.label,
     state: summary.state,
     stateText: summary.stateText,

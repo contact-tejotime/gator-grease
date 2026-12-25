@@ -9,7 +9,7 @@ import {
   gapWords,
   keepUntilOf,
 } from "../src/modules/loads/rules.ts";
-import { isPlaceholder } from "../src/modules/loads/manifests.ts";
+import { isPlaceholder } from "../src/lib/placeholders.ts";
 import { SYSTEM_KEYS } from "../src/modules/reports/questions.ts";
 import { manifestPdf, type PrintedManifest } from "../src/pdf/manifest.ts";
 import { createTestApp, errorOf, type TestUser } from "./helpers.ts";

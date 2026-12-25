@@ -86,3 +86,13 @@ export function paymentWords(
     }
   }
 }
+
+/**
+ * A report the customer may download: released, on a paid invoice, or with
+ * the company's hold switched off.
+ */
+export const reportOpen = (
+  state: string | null,
+  report: string | null,
+  holdReportUntilPaid: boolean,
+) => report === "sent" && (state === "paid" || !holdReportUntilPaid);

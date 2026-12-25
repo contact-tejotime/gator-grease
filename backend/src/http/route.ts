@@ -36,6 +36,13 @@ export type CurrentUser = {
   roles: Role[];
   site: Site;
   sessionId: string;
+  /** The customer whose records a portal login reads. Null for staff. */
+  customerId: string | null;
+  /**
+   * Office staff looking at a customer's portal: they read what the customer
+   * sees, and every change is refused.
+   */
+  readOnly: boolean;
 };
 
 type Schema = z.ZodType;

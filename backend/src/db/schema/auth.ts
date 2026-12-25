@@ -152,6 +152,11 @@ export const sessions = pgTable(
     site: site("site").notNull(),
     tokenHash: text("token_hash").notNull(),
     expiresAt: moment("expires_at").notNull(),
+    /**
+     * Office staff looking at a customer's portal: the login reads that
+     * customer's records and changes nothing.
+     */
+    viewAsCustomerId: uuid("view_as_customer_id"),
   },
   (table) => [
     foreignKey({
@@ -159,6 +164,15 @@ export const sessions = pgTable(
       columns: [table.companyId, table.userId],
       foreignColumns: [users.companyId, users.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "sessions_view_as_customer_fk",
+      columns: [table.companyId, table.viewAsCustomerId],
+      foreignColumns: [customers.companyId, customers.id],
+    }).onDelete("cascade"),
+    check(
+      "sessions_view_as_on_user_site",
+      sql`${table.viewAsCustomerId} is null or ${table.site} = 'user'`,
+    ),
     uniqueIndex("sessions_token_hash_key").on(table.tokenHash),
     index("sessions_user_idx").on(table.userId),
     index("sessions_expires_at_idx").on(table.expiresAt),
@@ -168,6 +182,8 @@ export const sessions = pgTable(
 export const authTokenPurpose = pgEnum("auth_token_purpose", [
   "invite",
   "reset",
+  /** Office staff open a customer's portal, read only. */
+  "view_as",
 ]);
 
 /** Links that let a person choose a password. Each works once. */
@@ -181,6 +197,8 @@ export const authTokens = pgTable(
     tokenHash: text("token_hash").notNull(),
     expiresAt: moment("expires_at").notNull(),
     usedAt: moment("used_at"),
+    /** The customer whose portal a view_as link opens. */
+    customerId: uuid("customer_id"),
   },
   (table) => [
     foreignKey({
@@ -188,6 +206,16 @@ export const authTokens = pgTable(
       columns: [table.companyId, table.userId],
       foreignColumns: [users.companyId, users.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "auth_tokens_customer_fk",
+      columns: [table.companyId, table.customerId],
+      foreignColumns: [customers.companyId, customers.id],
+    }).onDelete("cascade"),
+    check(
+      "auth_tokens_customer_for_view_as",
+      // As text: a value added to an enum cannot be used in the same migration.
+      sql`(${table.purpose}::text = 'view_as') = (${table.customerId} is not null)`,
+    ),
     uniqueIndex("auth_tokens_token_hash_key").on(table.tokenHash),
     index("auth_tokens_user_idx").on(table.userId),
   ],

@@ -12,7 +12,11 @@ import {
   quoteReady,
 } from "../../messages/templates.ts";
 import { quotePdf } from "../../pdf/quote.ts";
-import { loadCompany, type Company } from "../company/company.ts";
+import {
+  customerContact,
+  loadCompany,
+  type Company,
+} from "../company/company.ts";
 import { saveFile } from "../files/service.ts";
 import { setStatus } from "../jobs/actions.ts";
 import { writeDiary } from "../jobs/diary.ts";
@@ -144,11 +148,7 @@ export async function readQuote(context: AppContext, token: string) {
   const { company, record } = await openQuote(context, token);
   const { job, customer, location, quote } = record;
   return {
-    company: {
-      name: company.name,
-      phone: company.phone,
-      timeZone: company.timeZone,
-    },
+    company: customerContact(company),
     number: job.number,
     customer: customer.name,
     place: `${location.name}, ${location.address}, ${location.city}`,

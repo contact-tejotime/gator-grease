@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArchiveCustomer } from "@/components/customers/ArchiveCustomer";
 import { PortalAccess } from "@/components/customers/PortalAccess";
+import { ViewPortal } from "@/components/customers/ViewPortal";
 import {
   Button,
   EmptyState,
@@ -62,6 +63,7 @@ async function CustomerContent({ params, searchParams }: Props) {
         <Button variant="secondary" href={`${routes.contracts}?customer=${id}`}>
           Contracts
         </Button>
+        <ViewPortal customerId={id} />
         <Button href={routes.newJobFor(id)}>New job</Button>
       </PageHead>
       {customer.archivedAt && (

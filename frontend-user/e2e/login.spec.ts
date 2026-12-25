@@ -41,8 +41,13 @@ test("a customer logs in and sees the portal", async ({ page }) => {
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page).toHaveURL("/portal");
-  await expect(page.getByRole("heading", { name: "Hi Maria" })).toBeVisible();
-  await expectGoodLayout(page, "portal");
+  await expect(
+    page.getByRole("heading", { name: "Your locations" }),
+  ).toBeVisible();
+  await expect(
+    page.getByText("Maria Lopez").filter({ visible: true }),
+  ).toBeVisible();
+  await expectGoodLayout(page, "portal-login");
 });
 
 test("each role opens only its own pages", async ({ page }) => {

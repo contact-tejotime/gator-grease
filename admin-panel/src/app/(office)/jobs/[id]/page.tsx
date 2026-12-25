@@ -36,6 +36,7 @@ async function JobContent({ params, searchParams }: PageProps<"/jobs/[id]">) {
         initial={record}
         templates={templates}
         prices={items}
+        timeZone={user.company.timeZone}
       />
     );
   }

@@ -7,7 +7,7 @@ import {
   setSessionCookie,
 } from "../../http/session-cookie.ts";
 import { emailAddress, newPassword } from "../../http/validation.ts";
-import { badRequest } from "../../lib/errors.ts";
+import { badRequest, forbidden } from "../../lib/errors.ts";
 import { rolesOnSite, type Site } from "../../lib/roles.ts";
 import { findLink, usePasswordLink, type Purpose } from "./password-links.ts";
 import {
@@ -141,6 +141,11 @@ export const authRoutes = [
     limits: [{ by: "address", minutes: 15, max: 20, onlyFailures: true }],
     body: z.strictObject({ currentPassword: typedPassword, newPassword }),
     handler: async ({ context, user, body }) => {
+      if (user.readOnly) {
+        throw forbidden(
+          "You are looking at a customer's portal. Change your own password on the office site.",
+        );
+      }
       await changePassword(context, user, body);
     },
   }),

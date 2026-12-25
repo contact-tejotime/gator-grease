@@ -17,6 +17,8 @@ export const PUBLIC_PATHS = [
   "/track",
   "/times",
   "/pay",
+  // Where the office's look at a customer's portal ends.
+  "/view-as",
 ];
 
 /** The first page after log in. */

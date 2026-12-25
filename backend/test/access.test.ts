@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { routes } from "../src/app.ts";
+import { customers } from "../src/db/schema/index.ts";
 import { access, route, type Route } from "../src/http/route.ts";
 import { homeSite, ROLES, type Role } from "../src/lib/roles.ts";
 import { createTestApp, type TestUser } from "./helpers.ts";
@@ -18,8 +19,15 @@ const sampleUrl = (path: string) =>
 
 beforeAll(async () => {
   const company = await test.createCompany();
+  // A portal login belongs to a customer.
+  const [customer] = await test.db
+    .insert(customers)
+    .values({ companyId: company.id, name: "Access Diner" })
+    .returning();
   for (const role of ROLES) {
-    people[role] = await test.createUser(company.id, [role]);
+    people[role] = await test.createUser(company.id, [role], {
+      customerId: role === "customer" ? customer?.id : null,
+    });
   }
 });
 
@@ -68,6 +76,7 @@ describe("route rules", () => {
       "link get /public/invoices/:token",
       "link get /public/invoices/:token/pdf",
       "link get /public/invoices/:token/report",
+      "link get /auth/view-as/:token",
     ]);
   });
 
@@ -256,6 +265,27 @@ describe("route rules", () => {
         "post /tech/jobs/:id/payment",
         "post /tech/jobs/:id/payment/skip",
       ].map((name) => `${name}: technician`),
+      // The portal: the customer's own records. The office handles requests.
+      ...[
+        "get /portal/overview",
+        "get /portal/quotes",
+        "get /portal/quotes/:id/open",
+        "get /portal/invoices",
+        "get /portal/invoices/:id/open",
+        "get /portal/invoices/:id/pdf",
+        "get /portal/history",
+        "get /portal/jobs/:id/report",
+        "get /portal/jobs/:id/manifest",
+        "get /portal/jobs/:id/times",
+        "post /portal/jobs/:id/times",
+        "post /portal/service-requests",
+      ].map((name) => `${name}: customer`),
+      ...[
+        "get /service-requests",
+        "post /service-requests/:id/convert",
+        "post /service-requests/:id/close",
+        "post /customers/:id/view-as",
+      ].map((name) => `${name}: owner, office`),
     ]);
   });
 
