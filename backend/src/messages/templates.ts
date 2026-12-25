@@ -305,3 +305,36 @@ export function handBackNotice(input: {
     text: `${input.company}: ${input.technician} cannot do job ${input.number} at ${input.place}, ${input.when}. Decide: {link}`,
   };
 }
+
+/* ---------- To the restaurant and the authorities ---------- */
+
+/**
+ * The completed grease waste manifest, sent within the state's deadline to
+ * the restaurant, its county and its city. The PDF is attached.
+ */
+export function manifestCopy(input: {
+  company: string;
+  label: string;
+  place: string;
+  address: string;
+  removedOn: string;
+  disposedOn: string;
+  to: "restaurant" | "county" | "city";
+  yearsKept: number;
+}): MessageContent {
+  const years = `${input.yearsKept} year${input.yearsKept === 1 ? "" : "s"}`;
+  return {
+    template: "manifest_copy",
+    subject: `Grease waste service manifest ${input.label}, ${input.place}`,
+    lines: [
+      input.to === "restaurant"
+        ? `Attached is the completed grease waste service manifest ${input.label} for ${input.place}, ${input.address}.`
+        : `Attached is a copy of the completed grease waste service manifest ${input.label} for ${input.place}, ${input.address}, as the state requires.`,
+      `The grease waste was removed on ${input.removedOn} and disposed of on ${input.disposedOn}. It carries the signatures of the hauler, the restaurant (when it was open) and the disposal facility operator.`,
+      ...(input.to === "restaurant"
+        ? [`Please keep this copy on site for ${years}.`]
+        : []),
+    ],
+    text: `${input.company}: grease waste service manifest ${input.label} for ${input.place} is attached to our email.`,
+  };
+}

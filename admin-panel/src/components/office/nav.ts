@@ -41,7 +41,15 @@ export const officeNav: NavGroup[] = [
   },
   {
     label: "Compliance",
-    items: [{ label: "Forms", href: routes.forms, icon: "form" }],
+    items: [
+      {
+        label: "Truck loads",
+        href: routes.loads,
+        icon: "truck",
+        alsoActiveFor: ["/manifests"],
+      },
+      { label: "Forms", href: routes.forms, icon: "form" },
+    ],
   },
   {
     label: "Admin",

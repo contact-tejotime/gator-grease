@@ -1712,6 +1712,18 @@ button.booking {
   .table--cards .link-button {
     min-height: 40px;
   }
+
+  /* In a card without padding, the rows keep off its edges. */
+  .card--flush .table--cards tr {
+    padding: 12px 16px;
+  }
+
+  /* A total under the rows: the name on the left, the sum on the right. */
+  .table--cards tfoot tr {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
 }
 
 a.sidebar__user {

@@ -43,6 +43,7 @@ export const SYSTEM_KEYS = {
   driverName: "driver_name",
   tankGallons: "tank_gallons",
   beforePhotos: "before_photos",
+  trapCondition: "trap_condition",
   trap1Gallons: "trap_1_gallons",
   otherTrapsGallons: "traps_2_8_gallons",
   totalGallons: "total_gallons",
@@ -127,9 +128,14 @@ export const STARTER_FORM = {
     starter(SYSTEM_KEYS.beforePhotos, "Before cleaning", "photo", {
       help: "Photograph each trap and the area around it before you open anything. The photos are your proof if damage is reported later.",
     }),
-    starter(null, "Unit condition and location by trap", "long_text", {
-      help: "Trap 1: under the dish sink, lid cracked. Trap 2: ...",
-    }),
+    starter(
+      SYSTEM_KEYS.trapCondition,
+      "Unit condition and location by trap",
+      "long_text",
+      {
+        help: "Trap 1: under the dish sink, lid cracked. Trap 2: ...",
+      },
+    ),
     starter(null, "Grease thickness, inches", "number"),
     starter(null, "Sludge thickness, inches", "number"),
     starter(SYSTEM_KEYS.trap1Gallons, "Trap 1 gallons removed", "number"),

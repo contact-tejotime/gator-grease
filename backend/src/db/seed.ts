@@ -9,6 +9,7 @@ import { createDatabase, type Database, type Transaction } from "./client.ts";
 import { addSampleCustomers } from "./sample/customers.ts";
 import { addSampleJobs, addSamplePrices } from "./sample/jobs.ts";
 import { addSampleReports } from "./sample/reports.ts";
+import { addSampleLoads } from "./sample/loads.ts";
 import { addSampleScheduling } from "./sample/scheduling.ts";
 import {
   authTokens,
@@ -19,6 +20,7 @@ import {
   messages,
   priceListItems,
   trucks,
+  truckLoads,
   userRoles,
   users,
 } from "./schema/index.ts";
@@ -206,6 +208,11 @@ const STEPS: SampleStep[] = [
     name: "forms and service reports",
     isEmpty: emptyTable(forms),
     add: addSampleReports,
+  },
+  {
+    name: "truck loads and manifests",
+    isEmpty: emptyTable(truckLoads),
+    add: addSampleLoads,
   },
 ];
 

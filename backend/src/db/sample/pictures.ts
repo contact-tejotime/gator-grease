@@ -153,3 +153,25 @@ export function signaturePicture(seed: number): Buffer {
     ink[y * width + x] ? [20, 32, 27, 255] : [255, 255, 255, 0],
   );
 }
+
+/** A facility's weigh ticket on a clipboard: printed lines on white paper. */
+export function ticketPhoto(seed: number): Buffer {
+  const width = 480;
+  const height = 360;
+  return pngOf(width, height, (x, y) => {
+    const onPaper = x > 120 && x < 360 && y > 30 && y < 340;
+    if (!onPaper) {
+      // The clipboard, brown with a little grain.
+      const grain = ((x * 13 + y * 7 + seed) % 17) - 8;
+      return [clamp(120 + grain), clamp(84 + grain), clamp(52 + grain), 255];
+    }
+    const row = Math.floor((y - 60) / 22);
+    const inRow = (y - 60) % 22;
+    const length = 120 + ((row * 37 + seed * 11) % 90);
+    const printed = y > 60 && inRow < 6 && x > 140 && x < 140 + length;
+    const header = y > 40 && y < 52 && x > 140 && x < 300;
+    const ink = printed || header;
+    const shade = 248 - Math.round((x - 120) / 40);
+    return ink ? [40, 40, 44, 255] : [shade, shade, shade - 4, 255];
+  });
+}

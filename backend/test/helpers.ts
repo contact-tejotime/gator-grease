@@ -42,7 +42,7 @@ export async function createTestApp(
   const now = () => new Date(time);
   const outbox = { emails: [] as OutgoingEmail[], texts: [] as OutgoingText[] };
   const queued: string[] = [];
-  const logger = createLogger("silent");
+  const logger = createLogger(process.env.TEST_LOG ? "error" : "silent");
 
   const storage = createLocalStorage(uploadDir);
   const messenger = createMessenger({

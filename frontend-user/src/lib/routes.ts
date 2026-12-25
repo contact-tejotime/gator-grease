@@ -17,6 +17,8 @@ export const routes = {
     photos: (id: string, stage: string) => `/tech/jobs/${id}/photos/${stage}`,
     sign: (id: string) => `/tech/jobs/${id}/sign`,
     done: (id: string) => `/tech/jobs/${id}/done`,
+    /** The disposal run of one truck load. */
+    disposal: (loadId: string) => `/tech/disposal/${loadId}`,
   },
   customer: {
     portal: "/portal",

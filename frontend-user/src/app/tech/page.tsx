@@ -23,7 +23,7 @@ export default function TechTodayPage() {
 async function TodayContent() {
   const user = await requireRole("technician");
   const today = await apiGet<Today>("/tech/today");
-  const { truck, bookings, timeZone } = today;
+  const { truck, bookings, timeZone, load } = today;
   const next = bookings.find((item) => item.id === today.nextId) ?? null;
   const visits = bookings.filter((item) => item.kind === "visit");
   const left = truck ? truck.capacityGallons - truck.onBoardGallons : null;
@@ -75,10 +75,15 @@ async function TodayContent() {
               )}
             </>
           );
-          return item.jobId ? (
+          const href = item.jobId
+            ? routes.tech.job(item.jobId)
+            : item.kind === "disposal_run" && load && item.status !== "done"
+              ? routes.tech.disposal(load.id)
+              : null;
+          return href ? (
             <Link
               key={item.id}
-              href={routes.tech.job(item.jobId)}
+              href={href}
               className="card card--link stack gap-4"
             >
               {inner}
@@ -101,6 +106,11 @@ async function TodayContent() {
                 ? `Room for ${number(left)} more gallons before disposal`
                 : "The truck is full: do the disposal run first"}
             </span>
+            {load && truck.onBoardGallons > 0 && (
+              <Link href={routes.tech.disposal(load.id)}>
+                Record the disposal run, load {load.label}
+              </Link>
+            )}
           </div>
         )}
         {next?.jobId && (
@@ -113,6 +123,13 @@ async function TodayContent() {
         <footer className="mobile__footer">
           <Button href={routes.tech.job(next.jobId)} block>
             {next.status === "on_site" ? "Continue" : "Open"} {next.location}
+          </Button>
+        </footer>
+      )}
+      {next?.kind === "disposal_run" && load && (
+        <footer className="mobile__footer">
+          <Button href={routes.tech.disposal(load.id)} block>
+            Start the disposal run
           </Button>
         </footer>
       )}

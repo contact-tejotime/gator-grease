@@ -42,6 +42,12 @@ export const routes = {
   newLocation: (customerId: string) => `/customers/${customerId}/locations/new`,
   location: (id: string) => `/locations/${id}`,
 
+  loads: "/loads",
+  loadsView: (view: string) => `/loads?view=${view}`,
+  load: (id: string) => `/loads/${id}`,
+  manifest: (id: string) => `/manifests/${id}`,
+  manifestPdf: (id: string) => `/api/v1/manifests/${id}/pdf`,
+
   forms: "/forms",
   form: (id: string) => `/forms/${id}`,
   /** Files the API makes: the browser opens them through the proxy. */

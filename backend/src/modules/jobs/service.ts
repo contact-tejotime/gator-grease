@@ -36,6 +36,7 @@ import {
   requireTemplate,
 } from "../pricing/service.ts";
 import { reportProgress } from "../reports/progress.ts";
+import { complianceOfJob } from "../loads/summary.ts";
 import { bookingOfJob } from "../scheduling/common.ts";
 import { readDiary, SYSTEM, writeDiary, type Author } from "./diary.ts";
 import { stageOf } from "./stage.ts";
@@ -185,6 +186,7 @@ export async function readJob(
   const lines = await linesOf(db, id);
   const quote = await quoteOf(db, id);
   const report = await reportProgress(db, id);
+  const compliance = await complianceOfJob(db, id, todayOf({ now }, company));
   const diary = await readDiary(db, id);
   const totals = totalsOf(lines, job.taxRateBasisPoints);
   return {
@@ -210,6 +212,8 @@ export async function readJob(
     },
     /** The service report, once the technician has started it. */
     report,
+    /** The truck load and the manifest, once the job is completed. */
+    ...compliance,
     lines,
     ...totals,
     /** A cleaning for a trap size that is not in the price list. */

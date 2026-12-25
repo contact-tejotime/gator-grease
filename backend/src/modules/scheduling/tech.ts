@@ -4,6 +4,7 @@ import {
   bookings,
   handBacks,
   locations,
+  truckLoads,
   users,
 } from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
@@ -23,6 +24,7 @@ import {
   requireJob,
 } from "../jobs/service.ts";
 import { createRecordLink, openRecordLink } from "../links/service.ts";
+import { loadLabel } from "../loads/rules.ts";
 import { reportProgress } from "../reports/progress.ts";
 import { ensureReport } from "../reports/service.ts";
 import { bookingsBetween, describeBookings } from "./bookings.ts";
@@ -58,11 +60,21 @@ export async function readToday(context: AppContext, user: CurrentUser) {
     })
     .from(locations)
     .where(eq(locations.companyId, user.companyId));
+  const [load] = truckId
+    ? await db
+        .select({ id: truckLoads.id, number: truckLoads.number })
+        .from(truckLoads)
+        .where(
+          and(eq(truckLoads.truckId, truckId), eq(truckLoads.status, "open")),
+        )
+    : [];
   return {
     date: today,
     timeZone: company.timeZone,
     technician: { id: user.id, name: user.name },
     truck: fleet.find((truck) => truck.id === truckId) ?? null,
+    /** The truck's open load: the disposal run empties it. */
+    load: load ? { id: load.id, label: loadLabel(load.number) } : null,
     bookings: list.map((item) => {
       const contact = contacts.find((row) => row.id === item.locationId);
       return {

@@ -134,6 +134,15 @@ export type JobRecord = {
   queue: { id: string; name: string } | null;
   /** The service report, once the technician has started it. */
   report: ReportProgress | null;
+  /** The truck load and the manifest, once the job is completed. */
+  load: { id: string; label: string; status: string; gallons: number } | null;
+  manifest: {
+    id: string;
+    label: string;
+    status: "waiting_for_disposal" | "ready_to_send" | "sent";
+    dueOn: string | null;
+    daysLeft: number | null;
+  } | null;
 };
 
 export type ContractSummary = {

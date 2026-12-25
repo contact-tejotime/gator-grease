@@ -20,6 +20,7 @@ import {
   type PriceItem,
   type Stage,
 } from "@/lib/jobs";
+import { deadlineOf, LOAD_STATUS, type LoadStatus } from "@/lib/loads";
 import { routes } from "@/lib/routes";
 import { initials, phoneLabel } from "@/lib/user";
 import { date, dateTime as when } from "@/lib/format";
@@ -299,10 +300,16 @@ function Overview({ record, prices, timeZone }: Omit<JobCardProps, "tab">) {
             <h2>What this job must produce</h2>
             <span className="muted">Template: {template.name}</span>
           </div>
-          {outputsOf(record).map(({ title, detail, state, tone }) => (
+          {outputsOf(record).map(({ title, detail, state, tone, href }) => (
             <div className="list-row list-row--compact" key={title}>
               <div style={{ flex: "1 1 170px" }}>
-                <b>{title}</b>
+                {href ? (
+                  <Link href={href}>
+                    <b>{title}</b>
+                  </Link>
+                ) : (
+                  <b>{title}</b>
+                )}
                 <span className="subline">{detail}</span>
               </div>
               <Pill tone={tone}>{state}</Pill>
@@ -358,9 +365,30 @@ function Overview({ record, prices, timeZone }: Omit<JobCardProps, "tab">) {
   );
 }
 
-type Output = { title: string; detail: string; state: string; tone: Tone };
+type Output = {
+  title: string;
+  detail: string;
+  state: string;
+  tone: Tone;
+  href?: string;
+};
 
-function outputsOf({ job, template, report }: JobRecord): Output[] {
+/** The manifest's deadline, as the state of its row. */
+function manifestState(manifest: NonNullable<JobRecord["manifest"]>): {
+  state: string;
+  tone: Tone;
+} {
+  const { label, tone } = deadlineOf({ ...manifest, sentAt: null });
+  return { state: label, tone };
+}
+
+function outputsOf({
+  job,
+  template,
+  report,
+  load,
+  manifest,
+}: JobRecord): Output[] {
   const waiting = isOpen(job.status)
     ? { state: "Waiting", tone: "neutral" as const }
     : { state: "Not made", tone: "neutral" as const };
@@ -380,20 +408,49 @@ function outputsOf({ job, template, report }: JobRecord): Output[] {
         : "Checklist, measurements, photos and signatures",
       ...reportState,
     },
-    ...(template.createsManifest
+    ...(load
       ? [
           {
-            title: "Truck load",
-            detail: "Gallons are added to the truck when the report is signed",
-            ...waiting,
-          },
-          {
-            title: "Grease waste manifest",
-            detail: "Signed copy stays with the restaurant on the day",
-            ...waiting,
+            title: `Truck load ${load.label}`,
+            detail: `${load.gallons} gallons on the load`,
+            state: LOAD_STATUS[load.status as LoadStatus]?.label ?? load.status,
+            tone: LOAD_STATUS[load.status as LoadStatus]?.tone ?? "neutral",
+            href: routes.load(load.id),
           },
         ]
-      : []),
+      : template.createsManifest
+        ? [
+            {
+              title: "Truck load",
+              detail:
+                "Gallons are added to the truck when the report is signed",
+              ...waiting,
+            },
+          ]
+        : []),
+    ...(manifest
+      ? [
+          {
+            title: `Grease waste manifest ${manifest.label}`,
+            detail:
+              manifest.status === "waiting_for_disposal"
+                ? "Part C fills in when the truck is emptied"
+                : manifest.status === "sent"
+                  ? "Sent to the restaurant, the county and the city"
+                  : "Signed: send it to the restaurant, the county and the city",
+            ...manifestState(manifest),
+            href: routes.manifest(manifest.id),
+          },
+        ]
+      : template.createsManifest
+        ? [
+            {
+              title: "Grease waste manifest",
+              detail: "Signed copy stays with the restaurant on the day",
+              ...waiting,
+            },
+          ]
+        : []),
     {
       title: "Invoice",
       detail:

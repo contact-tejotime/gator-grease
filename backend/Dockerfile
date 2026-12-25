@@ -15,6 +15,7 @@ COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY drizzle ./drizzle
+COPY forms ./forms
 # Mount the persistent volume here. A new volume takes over this owner.
 RUN mkdir -p /data/uploads && chown -R node:node /data
 USER node

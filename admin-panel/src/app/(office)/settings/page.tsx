@@ -8,6 +8,7 @@ import {
   CompanySettings,
   type CompanyDetails,
 } from "@/components/settings/CompanySettings";
+import { DisposalSettings } from "@/components/settings/DisposalSettings";
 import { PriceSettings } from "@/components/settings/PriceSettings";
 import { SchedulingSettings } from "@/components/settings/SchedulingSettings";
 import { StaffSettings } from "@/components/settings/StaffSettings";
@@ -17,6 +18,7 @@ import { PageHead, PageSkeleton, Tab, Tabs } from "@/components/ui";
 import { apiGet, getCurrentUser } from "@/lib/api";
 import type { FormSummary } from "@/lib/forms";
 import type { JobTemplate, PriceItem } from "@/lib/jobs";
+import type { Facility, ManifestRule } from "@/lib/loads";
 import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
 import type { ClosedDay, Queue, Truck } from "@/lib/scheduling";
@@ -71,7 +73,7 @@ async function Settings({ searchParams }: PageProps<"/settings">) {
       {tab === "templates" && <Templates isOwner={isOwner} />}
       {tab === "trucks" && <Trucks isOwner={isOwner} />}
       {tab === "scheduling" && <Scheduling isOwner={isOwner} />}
-      {tab === "manifests" && <Manifests />}
+      {tab === "manifests" && <Manifests isOwner={isOwner} />}
       {tab === "company" && <CompanyTab isOwner={isOwner} />}
     </>
   );
@@ -135,6 +137,16 @@ async function Scheduling({ isOwner }: { isOwner: boolean }) {
   );
 }
 
-async function Manifests() {
-  return <AuthoritySettings {...await apiGet<AuthorityList>("/authorities")} />;
+async function Manifests({ isOwner }: { isOwner: boolean }) {
+  const [authorities, { facility }, { rules }] = await Promise.all([
+    apiGet<AuthorityList>("/authorities"),
+    apiGet<{ facility: Facility | null }>("/disposal-facility"),
+    apiGet<{ rules: Required<ManifestRule>[] }>("/manifest-rules"),
+  ]);
+  return (
+    <div className="stack">
+      <DisposalSettings facility={facility} rules={rules} canEdit={isOwner} />
+      <AuthoritySettings {...authorities} />
+    </div>
+  );
 }

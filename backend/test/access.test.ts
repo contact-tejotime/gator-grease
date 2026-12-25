@@ -208,6 +208,32 @@ describe("route rules", () => {
         "get /jobs/:id/photos.zip",
         "post /jobs/:id/photos",
       ].map((name) => `${name}: owner, office`),
+      // Loads and manifests: office work. The disposal run is on the phone.
+      ...[
+        "get /loads",
+        "post /loads",
+        "get /loads/:id",
+        "put /loads/:id/disposal",
+        "put /loads/:id/ticket-photo",
+        "post /loads/:id/close",
+      ].map((name) => `${name}: owner, office`),
+      ...[
+        "get /tech/loads/current",
+        "get /tech/loads/:id",
+        "put /tech/loads/:id/disposal",
+        "put /tech/loads/:id/ticket-photo",
+        "put /tech/loads/:id/signatures/:role",
+      ].map((name) => `${name}: technician`),
+      ...[
+        "get /manifests",
+        "get /manifests/:id",
+        "get /manifests/:id/pdf",
+        "post /manifests/:id/send",
+        "get /disposal-facility",
+      ].map((name) => `${name}: owner, office`),
+      "patch /disposal-facility: owner",
+      "get /manifest-rules: owner, office",
+      "patch /manifest-rules/:id: owner",
     ]);
   });
 

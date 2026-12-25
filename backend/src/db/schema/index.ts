@@ -3,3 +3,4 @@ export * from "./customers.ts";
 export * from "./jobs.ts";
 export * from "./scheduling.ts";
 export * from "./reports.ts";
+export * from "./loads.ts";

@@ -55,6 +55,8 @@ export type Today = {
   })[];
   nextId: string | null;
   doneCount: number;
+  /** The open load of the truck, for the disposal run. */
+  load: { id: string; label: string } | null;
 };
 
 export type TechJob = {

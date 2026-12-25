@@ -23,6 +23,10 @@ type Draft = Partial<Authority>;
 const title = (item: Pick<Authority, "kind" | "name">) =>
   item.kind === "county" ? `${item.name} County` : `City of ${item.name}`;
 
+/** A place saved without an email, like Lehigh Acres: it gets no copy. */
+const notCity = (item: Draft) =>
+  Boolean(item.id) && item.kind === "city" && !item.manifestEmail;
+
 /** Where each county and city wants its copy of a manifest. */
 export function AuthoritySettings({ authorities, missing }: AuthorityList) {
   const router = useRouter();
@@ -39,7 +43,9 @@ export function AuthoritySettings({ authorities, missing }: AuthorityList) {
       </div>
       <p className="muted">
         Florida wants a copy of every manifest at the county and the city.
-        Places where you have customers show up here by themselves.
+        Places where you have customers show up here by themselves. Save a place
+        that is not a city, such as Lehigh Acres, without an email: its
+        manifests then go to the county only.
       </p>
       <table className="table table--cards">
         <thead>
@@ -58,6 +64,8 @@ export function AuthoritySettings({ authorities, missing }: AuthorityList) {
                 <td data-label="Manifests to">
                   {item.manifestEmail ? (
                     <span className="break-word">{item.manifestEmail}</span>
+                  ) : notCity(item) ? (
+                    <Pill tone="neutral">No copy: not a city</Pill>
                   ) : (
                     <Pill tone="amber">No email yet</Pill>
                   )}
@@ -67,7 +75,7 @@ export function AuthoritySettings({ authorities, missing }: AuthorityList) {
                     aria-label={`Set the email of ${name}`}
                     onClick={() => setOpen(item)}
                   >
-                    {item.manifestEmail ? "Edit" : "Add email"}
+                    {item.manifestEmail || notCity(item) ? "Edit" : "Add email"}
                   </TextButton>
                 </td>
               </tr>
@@ -135,6 +143,11 @@ export function AuthoritySettings({ authorities, missing }: AuthorityList) {
                   autoCapitalize="none"
                   defaultValue={open.manifestEmail ?? ""}
                   autoComplete="off"
+                  hint={
+                    open.kind === "county"
+                      ? undefined
+                      : "Leave it empty for a place that is not a city: its manifests then go to the county only."
+                  }
                   error={errors.manifestEmail}
                 />
               </>

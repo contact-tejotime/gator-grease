@@ -2018,3 +2018,13 @@ textarea.field {
   height: 140px;
   object-fit: contain;
 }
+
+/* The photo of a disposal ticket, on the disposal run. */
+.ticket-photo {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+}
