@@ -296,6 +296,11 @@ button {
   color: var(--color-brand-dark);
 }
 
+.link-button--danger,
+.link-button--danger:hover {
+  color: var(--color-danger);
+}
+
 /* ---------- Pill, avatar, chip ---------- */
 
 .pill {

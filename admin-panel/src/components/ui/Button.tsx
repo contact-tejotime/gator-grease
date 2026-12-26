@@ -56,12 +56,18 @@ export function Button({
 
 type TextButtonProps = {
   children: ReactNode;
+  /** Red, for something that cannot be undone. */
+  danger?: boolean;
 } & Pick<ComponentProps<"button">, "onClick" | "disabled" | "aria-label">;
 
 /** Looks like a text link, but triggers an action instead of navigating. */
-export function TextButton({ children, ...rest }: TextButtonProps) {
+export function TextButton({ children, danger, ...rest }: TextButtonProps) {
   return (
-    <button type="button" className="link-button" {...rest}>
+    <button
+      type="button"
+      className={danger ? "link-button link-button--danger" : "link-button"}
+      {...rest}
+    >
       {children}
     </button>
   );

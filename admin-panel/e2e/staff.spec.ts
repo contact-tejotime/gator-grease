@@ -1,11 +1,17 @@
 import { expect, type Page } from "@playwright/test";
 import {
+  errorIn,
   expectGoodLayout,
+  get,
   logInAs,
   newEmail,
+  newWorkOrder,
   OFFICE_SITE,
   PASSWORD,
+  post,
+  type Suggestion,
   test,
+  unique,
   watchErrors,
 } from "./helpers";
 
@@ -84,6 +90,83 @@ test("the owner invites a technician, who starts on a phone", async ({
     .click();
   await expect(rowOf(page, name)).toContainText("Active");
   expect(problems).toEqual([]);
+  await phone.context().close();
+});
+
+test("the owner deletes a person, once their visits are moved", async ({
+  page,
+  browser,
+}) => {
+  await logInAs(page, "mitul@example.com");
+  await page.goto("/settings");
+  await expect(rowOf(page, "Luis Ramos")).toBeVisible();
+  // Nobody deletes their own login.
+  await expect(page.getByRole("button", { name: "Delete Mitul" })).toHaveCount(
+    0,
+  );
+
+  const dialog = page.getByRole("dialog");
+  const result = page.getByRole("status").first();
+  const name = unique("Lee");
+  const ask = async () => {
+    await page.getByRole("button", { name: `Delete ${name}` }).click();
+    await expect(dialog).toContainText("You cannot undo this.");
+  };
+  const remove = async () => {
+    await ask();
+    await dialog.getByRole("button", { name: "Delete" }).click();
+  };
+
+  // Someone who never started is gone completely, and the email is free.
+  const email = newEmail();
+  await invite(page, name, email, "Technician");
+  await ask();
+  await expectGoodLayout(page, "settings-delete");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(rowOf(page, name)).toBeVisible();
+  await remove();
+  await expect(result).toHaveText(`${name} is deleted.`);
+  await expect(rowOf(page, name)).toHaveCount(0);
+
+  // Invited again with the same email, this person starts and gets a visit.
+  const link = await invite(page, name, email, "Technician");
+  const phone = await (await browser.newContext()).newPage();
+  await phone.goto(link);
+  await phone.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
+  await phone.getByLabel("New password again").fill(NEW_PASSWORD);
+  await phone.getByRole("button", { name: "Save and log in" }).click();
+  await expect(phone.getByRole("heading", { name: "Hi Lee" })).toBeVisible();
+  const { staff } = (await get(page, "/staff")) as {
+    staff: { id: string; name: string }[];
+  };
+  const { jobId } = await newWorkOrder(page);
+  const { options } = (await get(
+    page,
+    `/dispatch/suggestions?jobId=${jobId}`,
+  )) as { options: Suggestion[] };
+  const { booking } = (await post(page, "/bookings", {
+    jobId,
+    technicianId: staff.find((member) => member.name === name)?.id,
+    truckId: null,
+    date: options[0]?.date,
+    time: options[0]?.time,
+  })) as { booking: { id: string } };
+
+  await remove();
+  await expect(errorIn(page)).toHaveText(
+    `${name} still has 1 open booking on the dispatch board. Give it to someone else first, then delete.`,
+  );
+  await expect(rowOf(page, name)).toBeVisible();
+  await expectGoodLayout(page, "settings-delete-refused");
+
+  await post(page, `/bookings/${booking.id}/cancel`, {});
+  await remove();
+  await expect(result).toHaveText(
+    `${name} is deleted. Past records keep the name.`,
+  );
+  await expect(rowOf(page, name)).toHaveCount(0);
+  await phone.reload();
+  await expect(phone).toHaveURL(/\/login\?next=%2Ftech$/);
   await phone.context().close();
 });
 

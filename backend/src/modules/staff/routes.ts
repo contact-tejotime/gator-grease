@@ -9,6 +9,7 @@ import {
 import { sortRoles, STAFF_ROLES } from "../../lib/roles.ts";
 import {
   createStaffResetLink,
+  deleteStaff,
   inviteStaff,
   listStaff,
   resendInvite,
@@ -104,5 +105,14 @@ export const staffRoutes = [
     params: idParams,
     handler: ({ context, user, params }) =>
       restoreStaff(context, user, params.id),
+  }),
+
+  route({
+    method: "delete",
+    path: "/staff/:id",
+    access: owner,
+    params: idParams,
+    handler: ({ context, user, params }) =>
+      deleteStaff(context, user, params.id),
   }),
 ];

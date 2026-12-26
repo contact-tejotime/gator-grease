@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { messages, users } from "../src/db/schema/index.ts";
+import { bookings, messages, users } from "../src/db/schema/index.ts";
+import { addDays, localDate, weekday } from "../src/lib/dates.ts";
 import type { StaffMember } from "../src/modules/staff/service.ts";
 import {
   createTestApp,
@@ -10,6 +11,7 @@ import {
   tokenOf,
   type TestUser,
 } from "./helpers.ts";
+import { addPlace, addPrices } from "./records.ts";
 
 const test = await createTestApp({ messagesOn: true });
 type Caller = Awaited<ReturnType<typeof test.as>>;
@@ -294,6 +296,179 @@ describe("revoke and restore", () => {
   });
 });
 
+describe("delete", () => {
+  const listed = async () =>
+    ((await call("get", "/staff")).body as { staff: StaffMember[] }).staff.map(
+      (member) => member.id,
+    );
+  const rowOf = async (id: string) =>
+    (await test.db.select().from(users).where(eq(users.id, id)))[0];
+
+  it("removes someone without records completely", async () => {
+    const email = newEmail();
+    const { member, inviteUrl } = await invite({ email });
+
+    const answer = await call("delete", `/staff/${member.id}`);
+    expect(answer.status).toBe(200);
+    expect(answer.body).toEqual({ keptOnRecords: false });
+    expect(await rowOf(member.id)).toBeUndefined();
+    expect(await listed()).not.toContain(member.id);
+
+    // The open invite is void, and the email can be invited again.
+    const accepted = await test.guest("user")("post", "/auth/accept-invite", {
+      token: tokenOf(inviteUrl),
+      password: PASSWORD,
+    });
+    expect(accepted.status).toBe(410);
+    await invite({ email });
+    await call("delete", `/staff/${member.id}`).expect(404);
+  });
+
+  it("keeps the name on past records, and ends every login", async () => {
+    const user = await test.createUser(companyId, ["technician"], {
+      name: "Luis Ramos",
+    });
+    const phone = await test.as(user, "user");
+    const { cleaningId } = await addPrices(call);
+    const truck = await call("post", "/trucks", {
+      name: "Truck of Luis",
+      tankGallons: [500],
+      defaultDriverId: user.id,
+    }).expect(201);
+    const place = await addPlace(call, [100]);
+    const made = await call("post", "/jobs", {
+      locationId: place.locationId,
+      templateId: cleaningId,
+    }).expect(201);
+    const jobId = (made.body as { job: { id: string } }).job.id;
+    await call("post", `/jobs/${jobId}/make-work-order`).expect(204);
+    let date = addDays(localDate(test.context.now(), "America/New_York"), 1);
+    if (weekday(date) === 7) date = addDays(date, 1);
+    const booked = await call("post", "/bookings", {
+      jobId,
+      technicianId: user.id,
+      truckId: (truck.body as { id: string }).id,
+      date,
+      time: "09:00",
+    }).expect(201);
+    const bookingId = (booked.body as { booking: { id: string } }).booking.id;
+
+    // Nobody would show up for this visit: the office moves it first.
+    const refused = await call("delete", `/staff/${user.id}`);
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused)).toMatchObject({
+      code: "has_open_work",
+      message:
+        "Luis Ramos still has 1 open booking on the dispatch board. Give it to someone else first, then delete.",
+    });
+    expect(await listed()).toContain(user.id);
+    await phone("get", "/auth/me").expect(200);
+
+    await call("post", `/bookings/${bookingId}/cancel`, {}).expect(200);
+    const answer = await call("delete", `/staff/${user.id}`);
+    expect(answer.body).toEqual({ keptOnRecords: true });
+    expect(await listed()).not.toContain(user.id);
+    await phone("get", "/auth/me").expect(401);
+    const login = () =>
+      test.guest("user")("post", "/auth/login", {
+        email: user.email,
+        password: PASSWORD,
+      });
+    expect((await login()).status).toBe(401);
+
+    const [booking] = await test.db
+      .select()
+      .from(bookings)
+      .where(eq(bookings.id, bookingId));
+    expect(booking?.technicianId).toBe(user.id);
+    expect(await rowOf(user.id)).toMatchObject({
+      name: "Luis Ramos",
+      status: "revoked",
+    });
+    const trucks = (await call("get", "/trucks")).body as {
+      trucks: { name: string; defaultDriverId: string | null }[];
+    };
+    expect(
+      trucks.trucks.find((item) => item.name === "Truck of Luis"),
+    ).toMatchObject({ defaultDriverId: null });
+
+    // Deleted for good: nothing brings this login back.
+    await call("post", `/staff/${user.id}/restore`).expect(404);
+    await call("patch", `/staff/${user.id}`, { name: "Changed" }).expect(404);
+    // Their email can be invited again, as a new person with its own login.
+    const again = await invite({ name: "Luis Junior", email: user.email });
+    expect(again.member.id).not.toBe(user.id);
+    await test
+      .guest("user")("post", "/auth/accept-invite", {
+        token: tokenOf(again.inviteUrl),
+        password: PASSWORD,
+      })
+      .expect(200);
+    expect((await login()).status).toBe(204);
+    expect(await rowOf(user.id)).toMatchObject({ name: "Luis Ramos" });
+  });
+
+  it("waits for offered times only while the customer can pick them", async () => {
+    const user = await test.createUser(companyId, ["technician"], {
+      name: "Drew Offers",
+    });
+    const place = await addPlace(call, [100]);
+    const templates = (await call("get", "/job-templates")).body as {
+      templates: { id: string }[];
+    };
+    const made = await call("post", "/jobs", {
+      locationId: place.locationId,
+      templateId: templates.templates[0]?.id,
+    }).expect(201);
+    const jobId = (made.body as { job: { id: string } }).job.id;
+    await call("post", `/jobs/${jobId}/make-work-order`).expect(204);
+    const today = localDate(test.context.now(), "America/New_York");
+    const option = { technicianId: user.id, truckId: null, time: "10:00" };
+    await call("post", `/jobs/${jobId}/time-offers`, {
+      options: [
+        { ...option, date: addDays(today, 2) },
+        { ...option, date: addDays(today, 3) },
+      ],
+    }).expect(200);
+
+    const refused = await call("delete", `/staff/${user.id}`);
+    expect(refused.status).toBe(409);
+    expect(errorOf(refused).message).toBe(
+      "Drew Offers still has 1 job with times offered to the customer. Give it to someone else first, then delete.",
+    );
+
+    // The job is cancelled: the offers are over, though nobody closed them.
+    await call("post", `/jobs/${jobId}/cancel`, { reason: null });
+    const answer = await call("delete", `/staff/${user.id}`);
+    expect(answer.body).toEqual({ keptOnRecords: true });
+  });
+
+  it("keeps one owner when two owners delete each other at once", async () => {
+    const company = await test.createCompany();
+    const first = await test.createUser(company.id, ["owner"]);
+    const second = await test.createUser(company.id, ["owner"]);
+    const [callFirst, callSecond] = [
+      await test.as(first),
+      await test.as(second),
+    ];
+    await Promise.all([
+      callFirst("delete", `/staff/${second.id}`),
+      callSecond("delete", `/staff/${first.id}`),
+    ]);
+    const left = await test.db
+      .select()
+      .from(users)
+      .where(eq(users.companyId, company.id));
+    expect(left.map((user) => user.status)).toEqual(["active"]);
+  });
+
+  it("refuses your own login", async () => {
+    const answer = await call("delete", `/staff/${owner.id}`);
+    expect(answer.status).toBe(409);
+    expect(errorOf(answer).message).toBe("You cannot delete yourself.");
+  });
+});
+
 describe("password link from the owner", () => {
   it("lets an active person choose a new password", async () => {
     const user = await test.createUser(companyId, ["technician"]);
@@ -329,6 +504,7 @@ describe("other companies", () => {
     for (const action of ["resend-invite", "reset-link", "revoke", "restore"]) {
       await call("post", `${base}/${action}`).expect(404);
     }
+    await call("delete", base).expect(404);
     const [saved] = await test.db
       .select()
       .from(users)
@@ -339,6 +515,7 @@ describe("other companies", () => {
   it("customers are not staff, even in the same company", async () => {
     const customer = await test.createUser(companyId, ["customer"]);
     await call("post", `/staff/${customer.id}/revoke`).expect(404);
+    await call("delete", `/staff/${customer.id}`).expect(404);
   });
 
   it("an id that is no id is not found", async () => {

@@ -35,6 +35,13 @@ export function isUniqueViolation(error: unknown, constraint: string): boolean {
   );
 }
 
+/** True when a row could not be deleted because other rows still point at it. */
+export function isForeignKeyViolation(error: unknown): boolean {
+  const cause =
+    error instanceof Error && error.cause !== undefined ? error.cause : error;
+  return cause instanceof pg.DatabaseError && cause.code === "23503";
+}
+
 /** True when a query failed on this exclusion constraint: two bookings at once. */
 export function isExclusionViolation(
   error: unknown,

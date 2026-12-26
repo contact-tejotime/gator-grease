@@ -65,10 +65,17 @@ const bookingOf = (answer: { body: unknown; status: number }) => {
 };
 const jobOf = (answer: { body: unknown }) => answer.body as JobAnswer;
 const today = () => localDate(test.context.now(), TZ);
-/** A weekday some days ahead: Sundays have no suggestions. */
-const workday = (offset: number) => {
-  let date = addDays(today(), offset);
-  while (weekday(date) === 7) date = addDays(date, 1);
+/**
+ * This many working days ahead: Sundays have no suggestions. Every number is
+ * another date, also from a Saturday on, so bookings here never clash.
+ */
+const workday = (ahead: number) => {
+  let date = today();
+  let left = ahead;
+  while (left > 0) {
+    date = addDays(date, 1);
+    if (weekday(date) !== 7) left -= 1;
+  }
   return date;
 };
 const linkIn = (text: string) => /https?:\/\/\S+/.exec(text)?.[0] ?? "";

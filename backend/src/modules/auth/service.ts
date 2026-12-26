@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
 import {
   authTokens,
@@ -31,7 +31,7 @@ export async function logIn(
   input: { email: string; password: string },
 ): Promise<string> {
   const user = await context.db.query.users.findFirst({
-    where: eq(users.email, input.email),
+    where: and(eq(users.email, input.email), isNull(users.deletedAt)),
   });
   if (!user?.passwordHash) {
     await pretendToVerifyPassword(input.password);
@@ -73,7 +73,7 @@ export async function requestPasswordReset(
   email: string,
 ): Promise<void> {
   const user = await context.db.query.users.findFirst({
-    where: eq(users.email, email),
+    where: and(eq(users.email, email), isNull(users.deletedAt)),
   });
   if (!user || user.status === "revoked") return;
 

@@ -98,6 +98,7 @@ describe("route rules", () => {
       "post /staff/:id/reset-link: owner",
       "post /staff/:id/revoke: owner",
       "post /staff/:id/restore: owner",
+      "delete /staff/:id: owner",
       `get /files/:id: ${everyone}`,
       ...[
         "get /customers",

@@ -41,6 +41,49 @@ export const unique = (name: string) =>
 
 export const newEmail = () => `${crypto.randomUUID()}@example.com`;
 
+/** Saves something through the API, as the person logged in on this page. */
+export async function post(page: Page, path: string, data: object, site = "") {
+  const answer = await page.request.post(`${site}/api/v1${path}`, { data });
+  expect(answer.ok(), await answer.text()).toBe(true);
+  return (await answer.json().catch(() => ({}))) as Record<string, unknown>;
+}
+
+export async function get(page: Page, path: string) {
+  const answer = await page.request.get(`/api/v1${path}`);
+  expect(answer.ok(), await answer.text()).toBe(true);
+  return (await answer.json()) as Record<string, unknown>;
+}
+
+/** A free time for a job, from /dispatch/suggestions. */
+export type Suggestion = {
+  technicianId: string;
+  technician: string;
+  truckId: string | null;
+  date: string;
+  time: string;
+};
+
+/** A work order at a new restaurant with one 100 gallon trap. */
+export async function newWorkOrder(page: Page) {
+  const name = unique("Pelican Grill");
+  const { locationId } = await post(page, "/customers", {
+    name,
+    documentsEmail: "ana@pelican.example",
+    billingPhone: "+12395550199",
+    location: {
+      name,
+      address: "14 Pier Rd",
+      city: "Naples",
+      county: "Collier",
+      traps: [{ kind: "inside_trap", capacityGallons: 100 }],
+    },
+  });
+  const { job } = await post(page, "/jobs", { locationId });
+  const { id, number } = job as { id: string; number: number };
+  await post(page, `/jobs/${id}/make-work-order`, {});
+  return { name, jobId: id, number };
+}
+
 /*
  * Next.js keeps the page someone came from in the document, hidden, and has an
  * alert element of its own. These find the one a person sees.

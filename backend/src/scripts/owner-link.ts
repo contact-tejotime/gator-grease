@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { parseArgs } from "node:util";
 import { loadConfig } from "../config.ts";
 import { createDatabase } from "../db/client.ts";
@@ -31,7 +31,10 @@ const { db, pool } = createDatabase(config.databaseUrl, 2);
 
 try {
   const url = await db.transaction(async (tx) => {
-    let [user] = await tx.select().from(users).where(eq(users.email, email));
+    let [user] = await tx
+      .select()
+      .from(users)
+      .where(and(eq(users.email, email), isNull(users.deletedAt)));
 
     if (!user) {
       const existing = await tx.select({ id: companies.id }).from(companies);

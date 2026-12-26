@@ -20,13 +20,14 @@ type StaffSettingsProps = {
   staff: StaffMember[];
   /** Only the owner changes staff. Office staff see the list. */
   canEdit: boolean;
-  /** The signed-in person: they cannot revoke themselves. */
+  /** The signed-in person: they cannot revoke or delete themselves. */
   ownId: string;
 };
 
 type Open =
   | { kind: "edit"; member: StaffMember }
-  | { kind: "revoke"; member: StaffMember };
+  | { kind: "revoke"; member: StaffMember }
+  | { kind: "delete"; member: StaffMember };
 
 /** What happened last, shown above the list. */
 type Outcome =
@@ -59,7 +60,7 @@ function inviteOutcome({ member, inviteUrl }: StaffSaved): Outcome {
   };
 }
 
-/** Invite, change, revoke and restore staff. */
+/** Invite, change, revoke, restore and delete staff. */
 export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
   const router = useRouter();
   const [open, setOpen] = useState<Open | null>(null);
@@ -77,11 +78,15 @@ export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
   /** Runs one action on a person and shows the result. */
   async function act<T>(
     member: StaffMember,
-    action: "resend-invite" | "reset-link" | "revoke" | "restore",
+    action: "resend-invite" | "reset-link" | "revoke" | "restore" | "delete",
     describe: (data: T) => Outcome,
   ) {
     setBusyId(member.id);
-    const result = await send<T>("POST", `/staff/${member.id}/${action}`);
+    const path = `/staff/${member.id}`;
+    const result =
+      action === "delete"
+        ? await send<T>("DELETE", path)
+        : await send<T>("POST", `${path}/${action}`);
     setBusyId(null);
     finish(
       result.ok
@@ -205,6 +210,18 @@ export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
                                 Revoke
                               </TextButton>
                             )}
+                            {member.id !== ownId && (
+                              <TextButton
+                                danger
+                                disabled={busy}
+                                aria-label={`Delete ${member.name}`}
+                                onClick={() =>
+                                  setOpen({ kind: "delete", member })
+                                }
+                              >
+                                Delete
+                              </TextButton>
+                            )}
                           </span>
                         </td>
                       )}
@@ -282,6 +299,47 @@ export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
               }
             >
               Revoke access
+            </Button>
+            <Button variant="secondary" onClick={() => setOpen(null)}>
+              Cancel
+            </Button>
+          </div>
+        </Dialog>
+      )}
+
+      {open?.kind === "delete" && (
+        <Dialog
+          title={`Delete ${open.member.name}?`}
+          onClose={() => setOpen(null)}
+        >
+          <p>
+            {open.member.name} is logged out on every device and leaves this
+            list. You cannot undo this.
+          </p>
+          <p className="muted">
+            Past visits, reports and invoices keep the name. A contract or truck
+            set to {open.member.name} has nobody until you choose someone else.
+            {open.member.status !== "revoked" &&
+              " To stop access only for a while, use Revoke."}
+          </p>
+          <div className="row">
+            <Button
+              className="btn--danger"
+              disabled={busyId !== null}
+              onClick={() =>
+                void act<{ keptOnRecords: boolean }>(
+                  open.member,
+                  "delete",
+                  ({ keptOnRecords }) => ({
+                    tone: "success",
+                    text: keptOnRecords
+                      ? `${open.member.name} is deleted. Past records keep the name.`
+                      : `${open.member.name} is deleted.`,
+                  }),
+                )
+              }
+            >
+              Delete
             </Button>
             <Button variant="secondary" onClick={() => setOpen(null)}>
               Cancel

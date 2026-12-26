@@ -1,14 +1,32 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
 import {
+  isForeignKeyViolation,
   isUniqueViolation,
   type Executor,
   type Transaction,
 } from "../../db/client.ts";
 import {
   authTokens,
+  bookings,
   companies,
+  contracts,
+  jobs,
   messages,
+  timeOffers,
+  trucks,
   userRoles,
   users,
 } from "../../db/schema/index.ts";
@@ -21,6 +39,7 @@ import {
   sendInvite,
 } from "../auth/password-links.ts";
 import { endAllSessions } from "../auth/sessions.ts";
+import { LIVE_STATUSES, OPEN_STATUSES } from "../scheduling/common.ts";
 
 type User = typeof users.$inferSelect;
 
@@ -66,7 +85,10 @@ export function initialsOf(name: string): string {
 const isStaffRole = (role: string): role is StaffRole =>
   (STAFF_ROLES as readonly string[]).includes(role);
 
-/** Reads staff of one company. Customers with a login are never staff. */
+/**
+ * Reads staff of one company. Customers with a login are never staff, and
+ * deleted people are gone from the list.
+ */
 async function readStaff(
   context: AppContext,
   executor: Executor,
@@ -84,6 +106,7 @@ async function readStaff(
       and(
         eq(users.companyId, companyId),
         inArray(userRoles.role, [...STAFF_ROLES]),
+        isNull(users.deletedAt),
         id ? eq(users.id, id) : undefined,
       ),
     )
@@ -436,5 +459,126 @@ export function restoreStaff(
       member: await requireStaff(context, tx, actor.companyId, id),
       inviteUrl,
     };
+  });
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/**
+ * Nobody would turn up for work that is still in the person's name: visits to
+ * go to, and offered times a customer can still pick. The office moves these
+ * first. Offers that are past, or whose job is booked or closed, do not count.
+ */
+async function refuseWithOpenWork(
+  { now }: AppContext,
+  tx: Transaction,
+  companyId: string,
+  member: StaffMember,
+): Promise<void> {
+  const [booked] = await tx
+    .select({ jobs: count() })
+    .from(bookings)
+    .where(
+      and(
+        eq(bookings.companyId, companyId),
+        eq(bookings.technicianId, member.id),
+        inArray(bookings.status, LIVE_STATUSES),
+      ),
+    );
+  const [offered] = await tx
+    .select({ jobs: countDistinct(timeOffers.jobId) })
+    .from(timeOffers)
+    .innerJoin(jobs, eq(jobs.id, timeOffers.jobId))
+    .where(
+      and(
+        eq(timeOffers.companyId, companyId),
+        eq(timeOffers.technicianId, member.id),
+        eq(timeOffers.status, "offered"),
+        gt(timeOffers.startsAt, now()),
+        eq(jobs.status, "work_order"),
+        notExists(
+          tx
+            .select({ id: bookings.id })
+            .from(bookings)
+            .where(
+              and(
+                eq(bookings.jobId, timeOffers.jobId),
+                inArray(bookings.status, OPEN_STATUSES),
+              ),
+            ),
+        ),
+      ),
+    );
+  const onBoard = booked?.jobs ?? 0;
+  const waiting = offered?.jobs ?? 0;
+  if (onBoard + waiting === 0) return;
+
+  const work = [
+    onBoard > 0 && `${plural(onBoard, "open booking")} on the dispatch board`,
+    waiting > 0 &&
+      `${plural(waiting, "job")} with times offered to the customer`,
+  ].filter(Boolean);
+  throw conflict(
+    `${member.name} still has ${work.join(" and ")}. Give ${onBoard + waiting === 1 ? "it" : "them"} to someone else first, then delete.`,
+    undefined,
+    "has_open_work",
+  );
+}
+
+/**
+ * Deletes a person. Someone named on past visits, reports or invoices keeps
+ * that name there: they leave the staff list, can never log in again, and
+ * their email is free for a new invite. Anyone else is removed completely.
+ */
+export function deleteStaff(
+  context: AppContext,
+  actor: CurrentUser,
+  id: string,
+): Promise<{ keptOnRecords: boolean }> {
+  return context.db.transaction(async (tx) => {
+    await lockStaff(tx, actor.companyId);
+    const member = await requireStaff(context, tx, actor.companyId, id);
+    if (id === actor.id) throw conflict("You cannot delete yourself.");
+    await refuseWithOpenWork(context, tx, actor.companyId, member);
+
+    // Plans for later, not records: they go with the person.
+    await tx
+      .update(contracts)
+      .set({ technicianId: null })
+      .where(
+        and(
+          eq(contracts.companyId, actor.companyId),
+          eq(contracts.technicianId, id),
+          isNull(contracts.endedAt),
+        ),
+      );
+    await tx
+      .update(trucks)
+      .set({ defaultDriverId: null })
+      .where(
+        and(
+          eq(trucks.companyId, actor.companyId),
+          eq(trucks.defaultDriverId, id),
+        ),
+      );
+
+    let keptOnRecords = false;
+    try {
+      // Logins, links, roles, messages and saved views go with the row.
+      await tx.transaction((removal) =>
+        removal.delete(users).where(eq(users.id, id)),
+      );
+    } catch (error) {
+      if (!isForeignKeyViolation(error)) throw error;
+      keptOnRecords = true;
+      await tx
+        .update(users)
+        .set({ status: "revoked", deletedAt: context.now() })
+        .where(eq(users.id, id));
+      await endAllSessions(tx, id);
+      await tx.delete(authTokens).where(eq(authTokens.userId, id));
+    }
+    await requireAnOwner(tx, actor.companyId);
+    return { keptOnRecords };
   });
 }

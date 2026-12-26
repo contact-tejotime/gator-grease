@@ -1,20 +1,18 @@
 import { expect, type Page } from "@playwright/test";
-import { expectGoodLayout, logInAs, test, unique, USER_SITE } from "./helpers";
+import {
+  expectGoodLayout,
+  get,
+  logInAs,
+  newWorkOrder,
+  post,
+  type Suggestion,
+  test,
+  unique,
+  USER_SITE,
+} from "./helpers";
 
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
-
-async function post(page: Page, path: string, data: object, site = "") {
-  const answer = await page.request.post(`${site}/api/v1${path}`, { data });
-  expect(answer.ok(), await answer.text()).toBe(true);
-  return (await answer.json().catch(() => ({}))) as Record<string, unknown>;
-}
-
-async function get(page: Page, path: string) {
-  const answer = await page.request.get(`/api/v1${path}`);
-  expect(answer.ok(), await answer.text()).toBe(true);
-  return (await answer.json()) as Record<string, unknown>;
-}
 
 /** Today in the company's time zone, or the next day the sample data keeps open. */
 function openDay() {
@@ -27,35 +25,6 @@ function openDay() {
     day.setUTCDate(day.getUTCDate() + 1);
   }
   return day.toISOString().slice(0, 10);
-}
-
-type Suggestion = {
-  technicianId: string;
-  technician: string;
-  truckId: string | null;
-  date: string;
-  time: string;
-};
-
-/** A work order at a new restaurant with one 100 gallon trap. */
-async function newWorkOrder(page: Page) {
-  const name = unique("Pelican Grill");
-  const { locationId } = await post(page, "/customers", {
-    name,
-    documentsEmail: "ana@pelican.example",
-    billingPhone: "+12395550199",
-    location: {
-      name,
-      address: "14 Pier Rd",
-      city: "Naples",
-      county: "Collier",
-      traps: [{ kind: "inside_trap", capacityGallons: 100 }],
-    },
-  });
-  const { job } = await post(page, "/jobs", { locationId });
-  const { id, number } = job as { id: string; number: number };
-  await post(page, `/jobs/${id}/make-work-order`, {});
-  return { name, jobId: id, number };
 }
 
 test.beforeEach(({ page }) => logInAs(page, "drashya@example.com"));

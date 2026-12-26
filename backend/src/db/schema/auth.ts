@@ -92,6 +92,11 @@ export const users = pgTable(
     lastLoginAt: moment("last_login_at"),
     /** Portal logins only: the customer whose records they see. */
     customerId: uuid("customer_id"),
+    /**
+     * Deleted from the staff list. The row stays only because past visits,
+     * reports or invoices name the person; the email is free again.
+     */
+    deletedAt: moment("deleted_at"),
   },
   (table) => [
     foreignKey({
@@ -100,7 +105,9 @@ export const users = pgTable(
       foreignColumns: [customers.companyId, customers.id],
     }),
     index("users_customer_idx").on(table.customerId),
-    uniqueIndex("users_email_key").on(table.email),
+    uniqueIndex("users_email_key")
+      .on(table.email)
+      .where(sql`${table.deletedAt} is null`),
     unique("users_company_id_id_key").on(table.companyId, table.id),
     check(
       "users_email_lower_case",
