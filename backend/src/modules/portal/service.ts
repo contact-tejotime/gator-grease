@@ -35,8 +35,8 @@ import { chooseOfferOf, readOffersOf } from "../scheduling/offers.ts";
 
 /*
  * Module 8: the customer portal. A customer login reads only its own
- * customer's locations, visits, quotes, invoices and documents. Office staff
- * may look at it "as the customer": they read the same, and change nothing.
+ * customer's locations, visits, quotes, invoices and documents. An admin may
+ * look at it "as the customer": they read the same, and change nothing.
  */
 
 /** The customer of a portal login. */
@@ -51,7 +51,7 @@ export function ownCustomer(user: CurrentUser): string {
   return user.customerId;
 }
 
-/** Office staff looking at a customer's portal change nothing. */
+/** An admin looking at a customer's portal changes nothing. */
 export function refuseReadOnly(user: CurrentUser): void {
   if (user.readOnly) {
     throw new ApiError(

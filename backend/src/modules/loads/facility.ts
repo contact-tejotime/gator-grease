@@ -58,7 +58,7 @@ export function listRules(executor: Executor, companyId: string) {
     .orderBy(asc(manifestRules.state));
 }
 
-/** The rule of a state. Florida's applies until the owner saves another. */
+/** The rule of a state. Florida's applies until an admin saves another. */
 export async function ruleFor(
   executor: Executor,
   companyId: string,

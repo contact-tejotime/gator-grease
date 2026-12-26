@@ -6,7 +6,7 @@ import {
   optionalMobileNumber,
   personName,
 } from "../../http/validation.ts";
-import { sortRoles, STAFF_ROLES } from "../../lib/roles.ts";
+import { STAFF_ROLES } from "../../lib/roles.ts";
 import {
   createStaffResetLink,
   deleteStaff,
@@ -18,12 +18,12 @@ import {
   updateStaff,
 } from "./service.ts";
 
-const owner = access.roles("owner");
+const admin = access.roles("admin");
 
+/** Everyone on the staff has one role. An admin does everything. */
 const staffRoles = z
-  .array(z.enum(STAFF_ROLES), "Choose a portal.")
-  .min(1, "Choose a portal.")
-  .transform((roles) => sortRoles(roles));
+  .array(z.enum(STAFF_ROLES), "Choose a role.")
+  .length(1, "Choose a role.");
 
 const newStaff = z.strictObject({
   name: personName,
@@ -45,7 +45,7 @@ export const staffRoutes = [
   route({
     method: "get",
     path: "/staff",
-    access: access.roles("owner", "office"),
+    access: admin,
     handler: async ({ context, user }) => ({
       staff: await listStaff(context, user.companyId),
     }),
@@ -54,7 +54,7 @@ export const staffRoutes = [
   route({
     method: "post",
     path: "/staff",
-    access: owner,
+    access: admin,
     body: newStaff,
     status: 201,
     handler: ({ context, user, body }) => inviteStaff(context, user, body),
@@ -63,7 +63,7 @@ export const staffRoutes = [
   route({
     method: "patch",
     path: "/staff/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: staffChanges,
     handler: ({ context, user, params, body }) =>
@@ -73,7 +73,7 @@ export const staffRoutes = [
   route({
     method: "post",
     path: "/staff/:id/resend-invite",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       resendInvite(context, user, params.id),
@@ -82,7 +82,7 @@ export const staffRoutes = [
   route({
     method: "post",
     path: "/staff/:id/reset-link",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       createStaffResetLink(context, user, params.id),
@@ -91,7 +91,7 @@ export const staffRoutes = [
   route({
     method: "post",
     path: "/staff/:id/revoke",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params }) => ({
       member: await revokeStaff(context, user, params.id),
@@ -101,7 +101,7 @@ export const staffRoutes = [
   route({
     method: "post",
     path: "/staff/:id/restore",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       restoreStaff(context, user, params.id),
@@ -110,7 +110,7 @@ export const staffRoutes = [
   route({
     method: "delete",
     path: "/staff/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       deleteStaff(context, user, params.id),

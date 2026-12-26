@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import {
   expectGoodLayout,
   logInAs,
@@ -8,8 +8,8 @@ import {
   watchErrors,
 } from "./helpers";
 
-const button = (page: Page, name: string) =>
-  page.getByRole("button", { name, exact: true });
+const button = (scope: Page | Locator, name: string) =>
+  scope.getByRole("button", { name, exact: true });
 
 /** By role: a page that Next.js keeps hidden in the document does not count. */
 const box = (page: Page, name: string) =>
@@ -188,6 +188,7 @@ test("the email of a county", async ({ page }) => {
   await expectGoodLayout(page, "settings-manifests");
   await button(page, "Set the email of Collier County").click();
   await box(page, "Email for manifests").fill("fog@collier.example");
-  await button(page, "Save").click();
+  // The cards behind the dialog have a Save button too.
+  await button(page.getByRole("dialog"), "Save").click();
   await expect(page.getByText("fog@collier.example")).toBeVisible();
 });

@@ -156,7 +156,7 @@ export const searchRoutes = [
   route({
     method: "get",
     path: "/search",
-    access: access.roles("owner", "office"),
+    access: access.roles("admin"),
     // A whole address pasted in fits; only its first words are used.
     query: z.object({ q: z.string().trim().max(200).default("") }),
     handler: async ({ context, user, query }) => ({

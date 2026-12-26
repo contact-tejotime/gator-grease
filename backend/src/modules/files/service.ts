@@ -59,7 +59,7 @@ export async function saveFile(
 }
 
 /**
- * Who may open a file. Office staff may open every file of their company.
+ * Who may open a file. An admin may open every file of their company.
  * Everyone else needs a rule: the module that owns the record adds one, for
  * example "a technician may open photos of their own jobs".
  */
@@ -70,10 +70,7 @@ type FileRule = (
 ) => Promise<boolean>;
 
 const rules: FileRule[] = [
-  (_context, user) =>
-    Promise.resolve(
-      user.roles.includes("owner") || user.roles.includes("office"),
-    ),
+  (_context, user) => Promise.resolve(user.roles.includes("admin")),
 ];
 
 /** Lets a module say who else may open the files of its records. */

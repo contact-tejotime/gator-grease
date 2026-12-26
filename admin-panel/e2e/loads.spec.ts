@@ -73,11 +73,8 @@ test("the office follows a job's gallons onto the truck and its manifest", async
   expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
   await expectGoodLayout(page, "manifest-waiting");
 
-  // The office reads the manifest settings; only the owner changes them.
+  // The settings say who gets a copy of a manifest.
   await page.goto("/settings?tab=manifests");
-  await expect(
-    main(page).getByRole("textbox", { name: "Facility name" }),
-  ).toBeDisabled();
   await expect(seen(page, "No copy: not a city")).toBeVisible();
 });
 
@@ -207,7 +204,7 @@ test("the office sends a finished manifest", async ({ page }) => {
   });
   expect(answer.ok(), await answer.text()).toBe(true);
   const manifestUrl = page.url();
-  // The owner fills in the facility: saving the same details again is fine.
+  // An admin fills in the facility: saving the same details again is fine.
   await page.goto("/settings?tab=manifests");
   const facility = main(page).locator("section", {
     has: page.getByRole("heading", { name: "Disposal facility" }),

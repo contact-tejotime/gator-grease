@@ -805,7 +805,7 @@ export async function sendManifest(
 
 /* ---------- Deadlines ---------- */
 
-/** After the owner changes a rule, the manifests not sent yet follow it. */
+/** After an admin changes a rule, the manifests not sent yet follow it. */
 export async function refreshDueDates(executor: Executor, companyId: string) {
   const rows = await executor
     .select({

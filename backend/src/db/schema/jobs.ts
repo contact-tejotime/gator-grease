@@ -73,7 +73,7 @@ export const priceListItems = pgTable(
   ],
 );
 
-/** A form the owner builds: its name and badge stay, the questions live in versions. */
+/** A form an admin builds: its name and badge stay, the questions live in versions. */
 export const forms = pgTable(
   "forms",
   {

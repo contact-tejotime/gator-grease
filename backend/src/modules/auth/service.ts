@@ -46,17 +46,16 @@ export async function logIn(
     throw new ApiError(
       403,
       "access_revoked",
-      "Your access was switched off. Ask the owner.",
+      "Your access was switched off. Ask an admin.",
     );
   }
+  // The other site is open to every role: an admin works there too.
   const roles = await loadRoles(context.db, user.id);
   if (rolesOnSite(roles, site).length === 0) {
     throw new ApiError(
       403,
       "wrong_site",
-      site === "admin"
-        ? "This login is for the technician and customer site."
-        : "This login is for the office site.",
+      "This login is for the technician and customer site.",
       { details: { url: `${siteUrl(context, homeSite(roles))}/login` } },
     );
   }
@@ -158,7 +157,7 @@ export async function describeCurrentUser(
     },
     /** The customer a portal login belongs to, or the one being looked at. */
     customer: customer ?? null,
-    /** Office staff looking at a customer's portal. */
+    /** An admin looking at a customer's portal. */
     readOnly: current.readOnly,
   };
 }

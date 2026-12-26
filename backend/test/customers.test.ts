@@ -36,10 +36,10 @@ async function addLocation(customerId: string, extra = {}): Promise<Row> {
 
 beforeAll(async () => {
   const company = await test.createCompany();
-  officeUser = await test.createUser(company.id, ["office"]);
+  officeUser = await test.createUser(company.id, ["admin"]);
   office = await test.as(officeUser);
   const other = await test.createCompany("Other Grease");
-  stranger = await test.as(await test.createUser(other.id, ["owner"]));
+  stranger = await test.as(await test.createUser(other.id, ["admin"]));
 });
 
 describe("customers", () => {
@@ -289,7 +289,7 @@ describe("portal logins of a customer", () => {
     });
     // Staff routes never touch customer logins.
     const owner = await test.as(
-      await test.createUser(officeUser.companyId, ["owner"]),
+      await test.createUser(officeUser.companyId, ["admin"]),
     );
     await owner("post", `/staff/${user.id}/revoke`).expect(404);
   });

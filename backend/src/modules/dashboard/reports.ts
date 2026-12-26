@@ -32,6 +32,7 @@ import {
 import { loadCompany, todayOf } from "../company/company.ts";
 import { paidOf } from "../invoices/summary.ts";
 import { gallonGap, loadLabel } from "../loads/rules.ts";
+import { worksInField } from "../scheduling/common.ts";
 import {
   gallonsByDay,
   gallonsOnTrucks,
@@ -43,7 +44,7 @@ import {
 import { bucketIndex, bucketsOf, type DayRange } from "./periods.ts";
 
 /*
- * The owner's reports: revenue by customer, gallons and disposal, the
+ * The business reports: revenue by customer, gallons and disposal, the
  * technicians' jobs and hours, and the unpaid invoices. Each covers any
  * range of days, or all of them, and each is also a CSV file.
  */
@@ -346,7 +347,7 @@ export async function technicianReport(
       .where(
         and(
           eq(users.companyId, companyId),
-          eq(userRoles.role, "technician"),
+          worksInField,
           ne(users.status, "revoked"),
         ),
       ),

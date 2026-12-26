@@ -155,7 +155,7 @@ test("settings: a truck and a closed day", async ({ page }) => {
   await logInAs(page, "mitul@example.com");
   await page.goto("/settings?tab=trucks");
   await expect(page.getByRole("heading", { name: "Trucks" })).toBeVisible();
-  await expect(page.getByText("Truck 1")).toBeVisible();
+  await expect(page.getByText("Truck 1", { exact: true })).toBeVisible();
   await button(page, "Add a truck").click();
   const name = unique("Truck");
   await page.getByLabel("Name").fill(name);

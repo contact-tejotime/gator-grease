@@ -276,9 +276,9 @@ beforeAll(async () => {
   const company = await test.createCompany("Portal Grease");
   companyId = company.id;
   owner = await test.as(
-    await test.createUser(companyId, ["owner"], { name: "Mitul" }),
+    await test.createUser(companyId, ["admin"], { name: "Mitul" }),
   );
-  officePerson = await test.createUser(companyId, ["office"], {
+  officePerson = await test.createUser(companyId, ["admin"], {
     name: "Drashya Patel",
   });
   office = await test.as(officePerson);
@@ -315,7 +315,7 @@ beforeAll(async () => {
 
   const other = await test.createCompany("Other Portal Grease");
   otherOffice = await test.as(
-    await test.createUser(other.id, ["office"], { name: "Other Office" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Office" }),
   );
   const theirs = await addPlace(otherOffice, [100]);
   otherPortal = await test.as(
@@ -910,7 +910,7 @@ describe("the office looking at a customer's portal", () => {
     expect(cut.headers.location).toBe("http://users.test/view-as/ended");
 
     // Someone who left the office after making the link.
-    const leaving = await test.createUser(companyId, ["office"], {
+    const leaving = await test.createUser(companyId, ["admin"], {
       name: "Former Office",
     });
     const theirs = await start(await test.as(leaving));

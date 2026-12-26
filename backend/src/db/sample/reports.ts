@@ -57,7 +57,7 @@ export async function addSampleReports(
     return found;
   };
   const mitul = people.find((item) => item.name === "Mitul");
-  if (!mitul) throw new Error("The sample data has no owner.");
+  if (!mitul) throw new Error("The sample data has no admin.");
   const start = Date.now() - 60_000;
 
   /* ---------- The form, on the cleaning templates ---------- */

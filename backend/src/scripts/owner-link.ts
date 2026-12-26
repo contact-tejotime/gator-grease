@@ -5,17 +5,17 @@ import { createDatabase } from "../db/client.ts";
 import { companies, userRoles, users } from "../db/schema/index.ts";
 import { emailAddress, personName } from "../http/validation.ts";
 import {
+  ADMIN_RESET_HOURS,
   createLink,
-  OWNER_RESET_HOURS,
 } from "../modules/auth/password-links.ts";
 import { initialsOf } from "../modules/staff/service.ts";
 
 /*
- * Prints a link that lets an owner choose a password. Run it on the server:
+ * Prints a link that lets an admin choose a password. Run it on the server:
  *
- *   first start, empty database (creates the company and its owner):
+ *   first start, empty database (creates the company and its first admin):
  *     node dist/scripts/owner-link.js --email you@company.com --name "Your Name" --company "Company"
- *   later, when an owner is locked out:
+ *   later, when an admin is locked out:
  *     node dist/scripts/owner-link.js --email you@company.com
  */
 const { values } = parseArgs({
@@ -39,7 +39,7 @@ try {
     if (!user) {
       const existing = await tx.select({ id: companies.id }).from(companies);
       if (existing.length > 0) {
-        throw new Error("No login has this email. Ask an owner for an invite.");
+        throw new Error("No login has this email. Ask an admin for an invite.");
       }
       if (!values.name || !values.company) {
         throw new Error("The database is empty: add --name and --company.");
@@ -59,21 +59,21 @@ try {
           email,
         })
         .returning();
-      if (!user) throw new Error("The owner was not saved.");
+      if (!user) throw new Error("The admin was not saved.");
       await tx
         .insert(userRoles)
-        .values({ companyId: company.id, userId: user.id, role: "owner" });
+        .values({ companyId: company.id, userId: user.id, role: "admin" });
     }
 
     const roles = await tx
       .select({ role: userRoles.role })
       .from(userRoles)
       .where(eq(userRoles.userId, user.id));
-    if (!roles.some(({ role }) => role === "owner")) {
-      throw new Error("This login is not an owner.");
+    if (!roles.some(({ role }) => role === "admin")) {
+      throw new Error("This login is not an admin.");
     }
     if (user.status === "revoked") {
-      throw new Error("This owner's access was revoked by another owner.");
+      throw new Error("This admin's access was revoked by another admin.");
     }
 
     return createLink(
@@ -82,11 +82,11 @@ try {
       user,
       user.status === "invited" ? "invite" : "reset",
       "admin",
-      OWNER_RESET_HOURS,
+      ADMIN_RESET_HOURS,
     );
   });
   console.log(
-    `Open this link within ${OWNER_RESET_HOURS} hours. It works once:\n${url}`,
+    `Open this link within ${ADMIN_RESET_HOURS} hours. It works once:\n${url}`,
   );
 } finally {
   await pool.end();

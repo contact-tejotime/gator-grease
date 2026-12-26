@@ -29,25 +29,21 @@ type TemplateSettingsProps = {
   templates: JobTemplate[];
   prices: PriceItem[];
   forms: FormSummary[];
-  canEdit: boolean;
 };
 
 export function TemplateSettings({
   templates,
   prices,
   forms,
-  canEdit,
 }: TemplateSettingsProps) {
   const [open, setOpen] = useState<Partial<JobTemplate> | null>(null);
   return (
     <div className="card card--flush">
       <div className="card__header">
         <h2>Job templates</h2>
-        {canEdit && (
-          <Button variant="secondary" onClick={() => setOpen({})}>
-            Add template
-          </Button>
-        )}
+        <Button variant="secondary" onClick={() => setOpen({})}>
+          Add template
+        </Button>
       </div>
       {templates.length === 0 && (
         <EmptyState title="No templates yet">
@@ -68,15 +64,13 @@ export function TemplateSettings({
             </span>
           </div>
           {template.createsManifest && <Pill tone="green">Manifest</Pill>}
-          {canEdit && (
-            <Button
-              variant="secondary"
-              aria-label={`Edit ${template.name}`}
-              onClick={() => setOpen(template)}
-            >
-              Edit
-            </Button>
-          )}
+          <Button
+            variant="secondary"
+            aria-label={`Edit ${template.name}`}
+            onClick={() => setOpen(template)}
+          >
+            Edit
+          </Button>
         </div>
       ))}
       {open && (

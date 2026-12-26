@@ -26,7 +26,7 @@ import {
 } from "./service.ts";
 import { openViewAs, startViewAs } from "./view-as.ts";
 
-const office = access.roles("owner", "office");
+const admin = access.roles("admin");
 const customer = access.roles("customer");
 
 export const portalRoutes = [
@@ -144,7 +144,7 @@ export const portalRoutes = [
   route({
     method: "get",
     path: "/service-requests",
-    access: office,
+    access: admin,
     query: z.object({ view: z.enum(REQUEST_VIEWS).default("new") }),
     handler: ({ context, user, query }) =>
       listServiceRequests(context, user.companyId, query.view),
@@ -152,7 +152,7 @@ export const portalRoutes = [
   route({
     method: "post",
     path: "/service-requests/:id/convert",
-    access: office,
+    access: admin,
     params: idParams,
     status: 201,
     handler: ({ context, user, params }) =>
@@ -161,7 +161,7 @@ export const portalRoutes = [
   route({
     method: "post",
     path: "/service-requests/:id/close",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       reason: requiredText("Say why it is closed.", 500),
@@ -172,7 +172,7 @@ export const portalRoutes = [
   route({
     method: "post",
     path: "/customers/:id/view-as",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       startViewAs(context, user, params.id),

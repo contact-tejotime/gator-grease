@@ -120,14 +120,9 @@ export const users = pgTable(
   ],
 );
 
-export const role = pgEnum("role", [
-  "owner",
-  "office",
-  "technician",
-  "customer",
-]);
+export const role = pgEnum("role", ["admin", "technician", "customer"]);
 
-/** One person can hold several roles: office and technician, for example. */
+/** The role of a person. An admin does everything a technician does too. */
 export const userRoles = pgTable(
   "user_roles",
   {
@@ -160,7 +155,7 @@ export const sessions = pgTable(
     tokenHash: text("token_hash").notNull(),
     expiresAt: moment("expires_at").notNull(),
     /**
-     * Office staff looking at a customer's portal: the login reads that
+     * An admin looking at a customer's portal: the login reads that
      * customer's records and changes nothing.
      */
     viewAsCustomerId: uuid("view_as_customer_id"),
@@ -189,7 +184,7 @@ export const sessions = pgTable(
 export const authTokenPurpose = pgEnum("auth_token_purpose", [
   "invite",
   "reset",
-  /** Office staff open a customer's portal, read only. */
+  /** An admin opens a customer's portal, read only. */
   "view_as",
 ]);
 

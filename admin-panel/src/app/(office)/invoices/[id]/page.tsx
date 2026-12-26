@@ -346,7 +346,7 @@ async function InvoiceContent({
               <h2>How the customer pays</h2>
               <p className="pre-line">
                 {record.paymentInstructions ??
-                  "No payment instructions yet. The owner adds them in Settings, and the invoice link shows them."}
+                  "No payment instructions yet. Add them in Settings, and the invoice link shows them."}
               </p>
               {invoice.paidCents === 0 && <VoidInvoice record={record} />}
             </div>

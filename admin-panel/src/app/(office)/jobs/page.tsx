@@ -29,7 +29,7 @@ import {
 } from "@/lib/jobs";
 import { one, pick, withQuery } from "@/lib/query";
 import { routes } from "@/lib/routes";
-import type { StaffMember } from "@/lib/staff";
+import { techniciansFirst, type StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Jobs" };
 
@@ -89,9 +89,7 @@ async function Jobs({ searchParams }: PageProps<"/jobs">) {
     apiGet<{ staff: StaffMember[] }>("/staff"),
     apiGet<{ requests: ServiceRequest[] }>("/service-requests"),
   ]);
-  const technicians = staff.filter((person) =>
-    person.roles.includes("technician"),
-  );
+  const technicians = techniciansFirst(staff);
   const view = one(search.view) ?? "all";
   const { timeZone } = user.company;
   const customer = one(search.customer);

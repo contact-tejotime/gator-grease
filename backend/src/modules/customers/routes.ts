@@ -39,7 +39,7 @@ import {
   updateTrap,
 } from "./service.ts";
 
-const office = access.roles("owner", "office");
+const admin = access.roles("admin");
 const nothingToChange = "Nothing to change.";
 
 const state = z
@@ -125,7 +125,7 @@ export const customerRoutes = [
   route({
     method: "get",
     path: "/customers",
-    access: office,
+    access: admin,
     query: z.object({
       view: z.enum(CUSTOMER_VIEWS).default("all"),
       county: optionalText().default(null),
@@ -140,7 +140,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/customers",
-    access: office,
+    access: admin,
     body: newCustomer.extend({ location: newLocation.optional() }),
     status: 201,
     handler: ({ context, user, body }) => createCustomer(context, user, body),
@@ -148,7 +148,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/customers/import",
-    access: office,
+    access: admin,
     body: z.strictObject({
       csv: z.string().min(1, "Choose a CSV file."),
       dryRun: z.boolean(),
@@ -158,7 +158,7 @@ export const customerRoutes = [
   route({
     method: "get",
     path: "/customers/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readCustomer(context, user.companyId, params.id),
@@ -166,7 +166,7 @@ export const customerRoutes = [
   route({
     method: "patch",
     path: "/customers/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: customerFields
       .partial()
@@ -179,7 +179,7 @@ export const customerRoutes = [
   route({
     method: "get",
     path: "/customers/:id/portal-users",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params }) => ({
       users: await listPortalUsers(context.db, user.companyId, params.id),
@@ -188,7 +188,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/customers/:id/portal-users",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       name: personName,
@@ -202,7 +202,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/customers/:id/portal-users/:userId/restore",
-    access: office,
+    access: admin,
     params: customerUserParams,
     handler: ({ context, user, params }) =>
       restorePortalUser(context, user, params.id, params.userId),
@@ -210,7 +210,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/customers/:id/portal-users/:userId/revoke",
-    access: office,
+    access: admin,
     params: customerUserParams,
     handler: ({ context, user, params }) =>
       revokePortalUser(context, user, params.id, params.userId),
@@ -219,7 +219,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/customers/:id/locations",
-    access: office,
+    access: admin,
     params: idParams,
     body: newLocation,
     status: 201,
@@ -229,7 +229,7 @@ export const customerRoutes = [
   route({
     method: "get",
     path: "/locations/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readLocation(context, user.companyId, params.id),
@@ -237,7 +237,7 @@ export const customerRoutes = [
   route({
     method: "patch",
     path: "/locations/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: locationFields
       .partial()
@@ -250,7 +250,7 @@ export const customerRoutes = [
   route({
     method: "post",
     path: "/locations/:id/traps",
-    access: office,
+    access: admin,
     params: idParams,
     body: newTrap,
     status: 201,
@@ -260,7 +260,7 @@ export const customerRoutes = [
   route({
     method: "patch",
     path: "/traps/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: trapFields.partial().refine(hasChanges, nothingToChange),
     handler: ({ context, user, params, body }) =>
@@ -269,7 +269,7 @@ export const customerRoutes = [
   route({
     method: "delete",
     path: "/traps/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       removeTrap(context, user, params.id),
@@ -277,7 +277,7 @@ export const customerRoutes = [
   route({
     method: "put",
     path: "/traps/:id/photo",
-    access: office,
+    access: admin,
     params: idParams,
     upload: PHOTO,
     handler: ({ context, user, params, file }) =>
@@ -287,13 +287,13 @@ export const customerRoutes = [
   route({
     method: "get",
     path: "/authorities",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => listAuthorities(context, user.companyId),
   }),
   route({
     method: "post",
     path: "/authorities",
-    access: office,
+    access: admin,
     body: authorityFields.partial({ state: true, manifestEmail: true }),
     status: 201,
     handler: ({ context, user, body }) => createAuthority(context, user, body),
@@ -301,7 +301,7 @@ export const customerRoutes = [
   route({
     method: "patch",
     path: "/authorities/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: authorityFields
       .omit({ kind: true })

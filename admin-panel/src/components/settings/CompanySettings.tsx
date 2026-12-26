@@ -69,21 +69,11 @@ const RULES = [
   ["technicianSeesPrices", "Technicians see prices on the job"],
 ] as const;
 
-export function CompanySettings({
-  company,
-  canEdit,
-}: {
-  company: CompanyDetails;
-  canEdit: boolean;
-}) {
+export function CompanySettings({ company }: { company: CompanyDetails }) {
   return (
     <div className="split">
-      {/* A person who may only read gets the same boxes, switched off. */}
-      <fieldset
-        className="stack split__main plain-fieldset"
-        disabled={!canEdit}
-      >
-        <Section title="Company details" canEdit={canEdit}>
+      <div className="stack split__main">
+        <Section title="Company details">
           {(errors) => (
             <>
               <p className="muted">
@@ -106,7 +96,6 @@ export function CompanySettings({
         </Section>
         <Section
           title="Billing"
-          canEdit={canEdit}
           body={(form) => ({
             paymentInstructions: form.text("paymentInstructions"),
             taxRateBasisPoints: form.cents("taxRateBasisPoints"),
@@ -134,7 +123,6 @@ export function CompanySettings({
         </Section>
         <Section
           title="What a job costs you"
-          canEdit={canEdit}
           body={(form) => ({
             laborCentsPerHour: form.cents("laborCentsPerHour"),
             fuelCentsPerJob: form.cents("fuelCentsPerJob"),
@@ -146,8 +134,7 @@ export function CompanySettings({
           {(errors) => (
             <>
               <p className="muted">
-                Used to estimate the profit of a job. Only you and the office
-                see it.
+                Used to estimate the profit of a job. Only admins see it.
               </p>
               <Grid min={150} gap={12}>
                 {(
@@ -173,32 +160,25 @@ export function CompanySettings({
             </>
           )}
         </Section>
-      </fieldset>
+      </div>
       <div className="stack split__side">
-        <Logo company={company} canEdit={canEdit} />
-        <fieldset className="plain-fieldset" disabled={!canEdit}>
-          <Section
-            title="Rules"
-            canEdit={canEdit}
-            body={(form) =>
-              Object.fromEntries(
-                RULES.map(([name]) => [name, form.checked(name)]),
-              )
-            }
-          >
-            {() =>
-              RULES.map(([name, label]) => (
-                <CheckField
-                  key={name}
-                  name={name}
-                  defaultChecked={company[name]}
-                >
-                  {label}
-                </CheckField>
-              ))
-            }
-          </Section>
-        </fieldset>
+        <Logo company={company} />
+        <Section
+          title="Rules"
+          body={(form) =>
+            Object.fromEntries(
+              RULES.map(([name]) => [name, form.checked(name)]),
+            )
+          }
+        >
+          {() =>
+            RULES.map(([name, label]) => (
+              <CheckField key={name} name={name} defaultChecked={company[name]}>
+                {label}
+              </CheckField>
+            ))
+          }
+        </Section>
         <div className="card stack">
           <h2>Email and text</h2>
           <Channel name="Email" on={company.emailOn} />
@@ -224,56 +204,45 @@ function Channel({ name, on }: { name: string; on: boolean }) {
 
 type SectionProps = {
   title: string;
-  canEdit: boolean;
   body?: Parameters<typeof ApiForm>[0]["body"];
   children: (errors: Record<string, string>) => React.ReactNode;
 };
 
 /** One part of the company settings, saved on its own. */
-function Section({ title, canEdit, body, children }: SectionProps) {
+function Section({ title, body, children }: SectionProps) {
   const router = useRouter();
   const [saved, setSaved] = useState(false);
   return (
     <section className="card stack" onChange={() => setSaved(false)}>
       <h2>{title}</h2>
-      {canEdit ? (
-        <ApiForm
-          method="PATCH"
-          path="/company"
-          submitLabel="Save"
-          body={
-            body ??
-            ((form) =>
-              Object.fromEntries(
-                DETAILS.map(([name]) => [name, form.text(name)]),
-              ))
-          }
-          actions={
-            <span className="muted" role="status">
-              {saved && "Saved"}
-            </span>
-          }
-          onSaved={() => {
-            setSaved(true);
-            router.refresh();
-          }}
-        >
-          {children}
-        </ApiForm>
-      ) : (
-        children({})
-      )}
+      <ApiForm
+        method="PATCH"
+        path="/company"
+        submitLabel="Save"
+        body={
+          body ??
+          ((form) =>
+            Object.fromEntries(
+              DETAILS.map(([name]) => [name, form.text(name)]),
+            ))
+        }
+        actions={
+          <span className="muted" role="status">
+            {saved && "Saved"}
+          </span>
+        }
+        onSaved={() => {
+          setSaved(true);
+          router.refresh();
+        }}
+      >
+        {children}
+      </ApiForm>
     </section>
   );
 }
 
-function Logo({
-  company,
-  canEdit,
-}: {
-  company: CompanyDetails;
-  canEdit: boolean;
-}) {
+function Logo({ company }: { company: CompanyDetails }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -299,15 +268,13 @@ function Logo({
           No logo yet. Documents show the company name instead.
         </p>
       )}
-      {canEdit && (
-        <FileButton
-          accept="image/png,image/jpeg"
-          disabled={busy}
-          onFiles={([file]) => void save(file)}
-        >
-          {busy ? "Saving" : "Upload logo"}
-        </FileButton>
-      )}
+      <FileButton
+        accept="image/png,image/jpeg"
+        disabled={busy}
+        onFiles={([file]) => void save(file)}
+      >
+        {busy ? "Saving" : "Upload logo"}
+      </FileButton>
     </div>
   );
 }

@@ -133,8 +133,7 @@ These requirements come from the client video and the ServiceM8 review. “Video
 | Role | Portal | Main work | Sees |
 | --- | --- | --- | --- |
 | Platform owner | Admin | Signs up companies, plans and billing | All companies |
-| Company admin | Office | Settings, staff, prices, forms, templates | Own company |
-| Office staff | Office | Customers, quotes, scheduling, invoices | Own company |
+| Admin | Office and technician | Settings, staff, prices, forms, templates, customers, quotes, scheduling, invoices, and visits like a technician | Own company |
 | Technician | Technician | Does the visit and fills the report on a phone browser | Assigned jobs only |
 | Customer | Customer | Accepts quotes, pays, views history and documents | Own locations only |
 
@@ -325,7 +324,7 @@ AI assistant, route planning, accounting sync, a native mobile app, a Google rev
 - [ ] Should a signed contract in the sales CRM create the customer and the first job here?
 - [ ] Is the disposal price 18 cents per gallon, and how often is a truck emptied?
 - [ ] How long are photos kept, and may a customer see them before paying?
-- [ ] Who decides what happens to a job a technician hands back, and how fast?
+- [ ] How fast must an admin decide what happens to a job a technician hands back?
 - [ ] May a technician see the amount when taking payment on site, while prices stay hidden elsewhere?
 - [ ] What did the remark about paying for software for one month, at 33:26, mean?
 
@@ -342,7 +341,7 @@ These points came from reading the design as the person who owns the trucks and 
 - [ ] What are the real costs for labor and fuel? The design uses made-up rates for both. Disposal uses 18 cents per gallon, the figure the client said.
 - [ ] May technicians see prices? The design hides them, except the amount due when a technician takes payment on site.
 - [ ] Should the invoice go out by itself the moment a job is completed? The design now does this, because the client asked for it. Settings can turn it off.
-- [ ] Who may decide about a job a technician hands back: the owner only, or office staff too?
+- [x] Who may decide about a job a technician hands back: the owner only, or office staff too? Any admin. Staff are either an admin or a technician.
 - [ ] How will a card be taken on site: a card reader, or the customer’s own phone?
 
 **Still missing for an owner**

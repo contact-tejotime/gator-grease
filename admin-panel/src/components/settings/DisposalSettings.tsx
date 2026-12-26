@@ -26,23 +26,20 @@ const FACILITY_FIELDS = [
 
 /**
  * The facility the trucks empty at, printed in part C of every manifest,
- * and the state's rule for sending manifests. Only the owner changes them.
+ * and the state's rule for sending manifests.
  */
 export function DisposalSettings({
   facility,
   rules,
-  canEdit,
 }: {
   facility: Facility | null;
   rules: Required<ManifestRule>[];
-  canEdit: boolean;
 }) {
   return (
     <div className="split">
       <div className="stack split__main">
         <Saved
           title="Disposal facility"
-          canEdit={canEdit}
           method="PATCH"
           path="/disposal-facility"
           body={(form) => ({
@@ -87,7 +84,6 @@ export function DisposalSettings({
           <Saved
             key={rule.id}
             title={`Manifest rule, ${rule.state}`}
-            canEdit={canEdit}
             method="PATCH"
             path={`/manifest-rules/${rule.id}`}
             body={(form) => ({
@@ -146,7 +142,6 @@ export function DisposalSettings({
 
 type SavedProps = {
   title: string;
-  canEdit: boolean;
   method: "PATCH";
   path: string;
   body: Parameters<typeof ApiForm>[0]["body"];
@@ -154,35 +149,29 @@ type SavedProps = {
 };
 
 /** One card that saves on its own. */
-function Saved({ title, canEdit, method, path, body, children }: SavedProps) {
+function Saved({ title, method, path, body, children }: SavedProps) {
   const router = useRouter();
   const [saved, setSaved] = useState(false);
   return (
     <section className="card stack" onChange={() => setSaved(false)}>
       <h2>{title}</h2>
-      {canEdit ? (
-        <ApiForm
-          method={method}
-          path={path}
-          submitLabel="Save"
-          body={body}
-          actions={
-            <span className="muted" role="status">
-              {saved && "Saved"}
-            </span>
-          }
-          onSaved={() => {
-            setSaved(true);
-            router.refresh();
-          }}
-        >
-          {children}
-        </ApiForm>
-      ) : (
-        <fieldset className="plain-fieldset stack" disabled>
-          {children({})}
-        </fieldset>
-      )}
+      <ApiForm
+        method={method}
+        path={path}
+        submitLabel="Save"
+        body={body}
+        actions={
+          <span className="muted" role="status">
+            {saved && "Saved"}
+          </span>
+        }
+        onSaved={() => {
+          setSaved(true);
+          router.refresh();
+        }}
+      >
+        {children}
+      </ApiForm>
     </section>
   );
 }

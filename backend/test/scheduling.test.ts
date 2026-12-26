@@ -11,7 +11,7 @@ import {
 import { planContractVisits } from "../src/modules/contracts/service.ts";
 import { sendVisitReminders } from "../src/modules/scheduling/reminders.ts";
 import { createTestApp, errorOf, tokenOf, type TestUser } from "./helpers.ts";
-import { addPrices, addPlace } from "./records.ts";
+import { addPrices, addPlace, finishVisit } from "./records.ts";
 
 /*
  * Module 4: trucks, the dispatch board, bookings, the technician's phone,
@@ -112,11 +112,11 @@ async function book(
 beforeAll(async () => {
   const company = await test.createCompany("Scheduling Grease");
   companyId = company.id;
-  const ownerUser = await test.createUser(companyId, ["owner"], {
+  const ownerUser = await test.createUser(companyId, ["admin"], {
     name: "Mitul",
     email: "mitul@scheduling.test",
   });
-  const officeUser = await test.createUser(companyId, ["office"], {
+  const officeUser = await test.createUser(companyId, ["admin"], {
     name: "Office Person",
     email: "office@scheduling.test",
   });
@@ -501,7 +501,7 @@ describe("the technician's phone", () => {
     await drashyaPhone("post", `/tech/jobs/${job.id}/start`).expect(404);
     await office("get", `/tech/jobs/${job.id}`).expect(403);
 
-    // The owner may let technicians see the price.
+    // An admin may let technicians see the price.
     await owner("patch", "/company", { technicianSeesPrices: true });
     const withPrice = (await luisPhone("get", `/tech/jobs/${job.id}`)).body as {
       prices: { totalCents: number } | null;
@@ -617,9 +617,18 @@ describe("the technician's phone", () => {
       job: { number: job.number, location: name },
       handBack: { reasonLabel: "Equipment problem" },
     });
-    expect(
-      (decision.body as { options: unknown[] }).options.length,
-    ).toBeGreaterThan(0);
+    const choices = decision.body as {
+      options: unknown[];
+      staff: { name: string }[];
+    };
+    expect(choices.options.length).toBeGreaterThan(0);
+    // Anyone on the staff can take it: technicians first, then admins.
+    expect(choices.staff.map((person) => person.name)).toEqual([
+      "Luis Ramos",
+      "Drashya",
+      "Mitul",
+      "Office Person",
+    ]);
 
     const given = bookingOf(
       await office("post", `/hand-backs/${job.id}/reassign`, {
@@ -675,6 +684,121 @@ describe("the technician's phone", () => {
       time: "16:00",
     });
     expect(again.status).toBe(409);
+  });
+});
+
+describe("an admin in the field", () => {
+  // Their own company: the days of the other one fill up with bookings.
+  let desk: Call;
+  let mitul: TestUser;
+  let hector: TestUser;
+  let templateId: string;
+
+  beforeAll(async () => {
+    const company = await test.createCompany("Field Grease");
+    mitul = await test.createUser(company.id, ["admin"], { name: "Mitul" });
+    hector = await test.createUser(company.id, ["technician"], {
+      name: "Hector",
+    });
+    desk = await test.as(mitul);
+    ({ cleaningId: templateId } = await addPrices(desk));
+  });
+
+  const workOrder = async () => {
+    const { locationId } = await addPlace(desk, [100]);
+    const { id } = jobOf(
+      await desk("post", "/jobs", { locationId, templateId }),
+    ).job;
+    await desk("post", `/jobs/${id}/make-work-order`).expect(204);
+    return id;
+  };
+  const give = async (jobId: string, person: TestUser, date: string) =>
+    bookingOf(
+      await desk("post", "/bookings", {
+        jobId,
+        technicianId: person.id,
+        truckId: null,
+        date,
+        time: "15:00",
+      }),
+    ).booking;
+
+  it("is suggested only as the usual driver of a truck", async () => {
+    const jobId = await workOrder();
+    const seen = async () => {
+      const read = async <T>(path: string) =>
+        (await desk("get", path)).body as T;
+      const { options } = await read<{ options: { technician: string }[] }>(
+        `/dispatch/suggestions?jobId=${jobId}`,
+      );
+      const { staff } = await read<{
+        staff: { name: string; technician: boolean }[];
+      }>("/dispatch");
+      const { technicians } = await read<{ technicians: { name: string }[] }>(
+        "/reports/technicians",
+      );
+      return {
+        suggested: [...new Set(options.map((item) => item.technician))].sort(),
+        board: staff.map((person) => [person.name, person.technician]),
+        report: technicians.map((person) => person.name),
+      };
+    };
+
+    // The technician comes first, though the admin was here before.
+    const byHandOnly = {
+      suggested: ["Hector"],
+      board: [
+        ["Hector", true],
+        ["Mitul", false],
+      ],
+      report: ["Hector"],
+    };
+    expect(await seen()).toEqual(byHandOnly);
+
+    const truck = await desk("post", "/trucks", {
+      name: "Truck of Mitul",
+      tankGallons: [500],
+      defaultDriverId: mitul.id,
+    });
+    expect(truck.status).toBe(201);
+    expect(await seen()).toEqual({
+      suggested: ["Hector", "Mitul"],
+      board: [
+        ["Mitul", true],
+        ["Hector", true],
+      ],
+      report: ["Hector", "Mitul"],
+    });
+
+    await desk("patch", `/trucks/${(truck.body as Json).id}`, {
+      archived: true,
+    }).expect(200);
+    expect(await seen()).toEqual(byHandOnly);
+
+    // Without a truck they can still be chosen.
+    const booking = await give(jobId, mitul, workday(1));
+    expect(booking.technician).toBe("Mitul");
+  });
+
+  it("does the jobs given to them, and sees no others", async () => {
+    const phone = await test.as(mitul, "user");
+    const own = await workOrder();
+    const other = await workOrder();
+    await give(own, mitul, today());
+    await give(other, hector, today());
+
+    const list = (await phone("get", "/tech/today")).body as {
+      bookings: { jobId: string }[];
+    };
+    expect(list.bookings.map((item) => item.jobId)).toEqual([own]);
+    await phone("get", `/tech/jobs/${other}`).expect(404);
+    await phone("post", `/tech/jobs/${other}/start`).expect(404);
+
+    await phone("post", `/tech/jobs/${own}/start`).expect(204);
+    await finishVisit(phone, own, { gallons: 80, today: today() });
+    expect(jobOf(await desk("get", `/jobs/${own}`)).job.status).toBe(
+      "completed",
+    );
   });
 });
 
@@ -779,7 +903,7 @@ describe("queues", () => {
     });
     expect(made.status).toBe(201);
     const queue = made.body as Json;
-    await office("post", "/queues", { name: "No" }).expect(403);
+    await luisPhone("post", "/queues", { name: "No" }).expect(403);
     const twice = await owner("post", "/queues", {
       name: "waiting for the customer",
     });
@@ -1154,7 +1278,7 @@ describe("contracts", () => {
   it("stays inside the company", async () => {
     const other = await test.createCompany("Other Grease Two");
     const otherOwner = await test.as(
-      await test.createUser(other.id, ["owner"]),
+      await test.createUser(other.id, ["admin"]),
     );
     const list = (await office("get", "/contracts")).body as {
       contracts: { id: string }[];

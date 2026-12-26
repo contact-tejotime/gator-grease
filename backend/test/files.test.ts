@@ -20,7 +20,7 @@ const bytes = Buffer.from("not really a photo");
 
 beforeAll(async () => {
   const company = await test.createCompany();
-  owner = await test.createUser(company.id, ["owner"]);
+  owner = await test.createUser(company.id, ["admin"]);
   file = await saveFile(test.context, test.db, {
     companyId: company.id,
     uploadedBy: owner.id,
@@ -31,7 +31,7 @@ beforeAll(async () => {
 });
 
 describe("GET /files/:id", () => {
-  it("sends the file to office staff of the company", async () => {
+  it("sends the file to an admin of the company", async () => {
     const answer = await (await test.as(owner))("get", `/files/${file.id}`);
     expect(answer.status).toBe(200);
     expect(answer.body).toEqual(bytes);
@@ -43,7 +43,7 @@ describe("GET /files/:id", () => {
 
   it("hides it from other companies", async () => {
     const other = await test.createCompany();
-    const stranger = await test.createUser(other.id, ["owner"]);
+    const stranger = await test.createUser(other.id, ["admin"]);
     await (await test.as(stranger))("get", `/files/${file.id}`).expect(404);
   });
 
@@ -167,7 +167,7 @@ describe("the server itself", () => {
   it("does not leak what went wrong inside", async () => {
     const sick = await createTestApp();
     const user = await sick.createUser((await sick.createCompany()).id, [
-      "owner",
+      "admin",
     ]);
     const call = await sick.as(user);
     sick.context.db = {

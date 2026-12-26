@@ -72,7 +72,7 @@ export async function ownBookingOf(
   return booking;
 }
 
-/** Emails everyone in the office. The owner is in the office too. */
+/** Emails the office: every admin. */
 async function tellOffice(
   context: AppContext,
   tx: Executor,
@@ -87,10 +87,9 @@ async function tellOffice(
       and(
         eq(users.companyId, company.id),
         eq(users.status, "active"),
-        inArray(userRoles.role, ["owner", "office"]),
+        eq(userRoles.role, "admin"),
       ),
-    )
-    .groupBy(users.id);
+    );
   for (const person of people) {
     await context.messenger.send(tx, {
       companyId: company.id,
@@ -219,15 +218,12 @@ export async function readHandBack(
       reasonLabel: REASON_WORDS[row.reason],
     },
     options: suggestions.options,
-    staff: staff
-      .filter((person) => person.roles.includes("technician"))
-      .map((person) => ({
-        id: person.id,
-        name: person.name,
-        truckId:
-          fleet.find((truck) => truck.defaultDriverId === person.id)?.id ??
-          null,
-      })),
+    staff: staff.map((person) => ({
+      id: person.id,
+      name: person.name,
+      truckId:
+        fleet.find((truck) => truck.defaultDriverId === person.id)?.id ?? null,
+    })),
     trucks: fleet,
     timeZone: company.timeZone,
   };

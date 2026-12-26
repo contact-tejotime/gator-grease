@@ -55,7 +55,7 @@ export const companyRoutes = [
   route({
     method: "get",
     path: "/company",
-    access: access.roles("owner", "office"),
+    access: access.roles("admin"),
     handler: async ({ context, user }) => ({
       ...(await loadCompany(context.db, user.companyId)),
       /** Shown in Settings, so nobody wonders why nothing arrives. */
@@ -66,7 +66,7 @@ export const companyRoutes = [
   route({
     method: "patch",
     path: "/company",
-    access: access.roles("owner"),
+    access: access.roles("admin"),
     body: companyFields.partial().refine(hasChanges, "Nothing to change."),
     handler: async ({ context, user, body }) => {
       await context.db
@@ -79,7 +79,7 @@ export const companyRoutes = [
   route({
     method: "put",
     path: "/company/logo",
-    access: access.roles("owner"),
+    access: access.roles("admin"),
     upload: LOGO,
     handler: async ({ context, user, file }) => {
       const saved = await saveFile(context, context.db, {

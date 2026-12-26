@@ -13,7 +13,7 @@ import {
   PageSkeleton,
   Pill,
 } from "@/components/ui";
-import { apiGet, getCurrentUser } from "@/lib/api";
+import { apiGet } from "@/lib/api";
 import { BOOKING_WORDS, contractTone, type Contract } from "@/lib/contracts";
 import {
   date,
@@ -26,7 +26,7 @@ import {
 import { durationLabel, JOB_STATUS, type JobStatus } from "@/lib/jobs";
 import { routes } from "@/lib/routes";
 import { clockLabel } from "@/lib/scheduling";
-import type { StaffMember } from "@/lib/staff";
+import { techniciansFirst, type StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Contract" };
 
@@ -43,10 +43,9 @@ export default function ContractPage(props: Props) {
 
 async function ContractContent({ params }: Props) {
   const { id } = await params;
-  const [contract, { staff }, user] = await Promise.all([
+  const [contract, { staff }] = await Promise.all([
     apiGet<Contract>(`/contracts/${encodeURIComponent(id)}`),
     apiGet<{ staff: StaffMember[] }>("/staff"),
-    getCurrentUser(),
   ]);
   const ended = contract.status === "ended";
   return (
@@ -81,11 +80,9 @@ async function ContractContent({ params }: Props) {
       >
         <ContractActions
           contract={contract}
-          technicians={staff.filter(
-            (person) =>
-              person.roles.includes("technician") && person.status === "active",
+          technicians={techniciansFirst(staff).filter(
+            (person) => person.status === "active",
           )}
-          isOwner={user.roles.includes("owner")}
         />
       </PageHead>
       {contract.status === "not_signed" && (
@@ -100,7 +97,7 @@ async function ContractContent({ params }: Props) {
           {contract.cancelRequestedAt &&
             ` on ${date(contract.cancelRequestedAt.slice(0, 10))}`}
           .{contract.cancelNote && ` “${contract.cancelNote}”`} The visits go on
-          until the owner ends the contract.
+          until you end the contract.
         </Notice>
       )}
       {ended && (

@@ -163,7 +163,7 @@ test("the job card: price, note, document, message and cancel", async ({
   await expect(button(page, "Edit")).toHaveCount(0);
 });
 
-test("the owner changes prices, templates and company settings", async ({
+test("an admin changes prices, templates and company settings", async ({
   page,
 }) => {
   await logInAs(page, "mitul@example.com");

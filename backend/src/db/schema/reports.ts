@@ -18,7 +18,7 @@ import { identity, moment } from "./columns.ts";
 import { forms, jobs } from "./jobs.ts";
 
 /*
- * Module 5: the versions and questions of the forms the owner builds (the
+ * Module 5: the versions and questions of the forms an admin builds (the
  * forms themselves are in jobs.ts), the service report a technician fills in
  * on site, its photos, the damage notes and the signatures.
  */

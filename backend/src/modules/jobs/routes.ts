@@ -38,7 +38,7 @@ import {
   updateJob,
 } from "./service.ts";
 
-const office = access.roles("owner", "office");
+const admin = access.roles("admin");
 
 const jobFields = z.strictObject({
   locationId: z.uuid("Choose a location."),
@@ -80,7 +80,7 @@ export const jobRoutes = [
   route({
     method: "get",
     path: "/jobs",
-    access: office,
+    access: admin,
     query: listQuery.extend({ page: pageNumber }),
     handler: ({ context, user, query: { customer, technician, ...query } }) =>
       listJobs(context, user.companyId, {
@@ -92,7 +92,7 @@ export const jobRoutes = [
   route({
     method: "get",
     path: "/jobs/export.csv",
-    access: office,
+    access: admin,
     query: listQuery,
     handler: async ({
       context,
@@ -114,7 +114,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs",
-    access: office,
+    access: admin,
     body: jobFields.partial().required({ locationId: true }),
     status: 201,
     handler: ({ context, user, body }) => createJob(context, user, body),
@@ -122,7 +122,7 @@ export const jobRoutes = [
   route({
     method: "get",
     path: "/jobs/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readJob(context, user.companyId, params.id),
@@ -130,7 +130,7 @@ export const jobRoutes = [
   route({
     method: "patch",
     path: "/jobs/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: jobFields.partial().refine(hasChanges, "Nothing to change."),
     handler: ({ context, user, params, body }) =>
@@ -139,7 +139,7 @@ export const jobRoutes = [
   route({
     method: "put",
     path: "/jobs/:id/lines",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({ lines: lineFields }),
     handler: ({ context, user, params, body }) =>
@@ -148,7 +148,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/send-quote",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       email: optionalEmail,
@@ -160,7 +160,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/quote-link",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params }) => {
       await requireJob(context.db, user.companyId, params.id);
@@ -170,7 +170,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/make-work-order",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       makeWorkOrder(context, user, params.id),
@@ -178,7 +178,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/unsuccessful",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({ reason: requiredText("Say why.", 500) }),
     handler: ({ context, user, params, body }) =>
@@ -187,7 +187,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/cancel",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({ reason: optionalText(500).default(null) }),
     handler: ({ context, user, params, body }) =>
@@ -196,7 +196,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/message",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       channel: z.enum(["email", "text"]),
@@ -209,7 +209,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/documents",
-    access: office,
+    access: admin,
     params: idParams,
     upload: DOCUMENT,
     status: 201,
@@ -219,7 +219,7 @@ export const jobRoutes = [
   route({
     method: "get",
     path: "/jobs/:id/diary",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params }) => {
       await requireJob(context.db, user.companyId, params.id);
@@ -229,7 +229,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/diary",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({ text: requiredText("Type a note.", 2000) }),
     handler: async ({ context, user, params, body }) => {
@@ -247,7 +247,7 @@ export const jobRoutes = [
   route({
     method: "get",
     path: "/saved-views",
-    access: office,
+    access: admin,
     query: z.object({ page: z.string().max(40) }),
     handler: async ({ context, user, query }) => ({
       views: await context.db
@@ -266,7 +266,7 @@ export const jobRoutes = [
   route({
     method: "post",
     path: "/saved-views",
-    access: office,
+    access: admin,
     body: z.strictObject({
       page: z.string().min(1).max(40),
       name: requiredText("Enter a name.", 40),
@@ -284,7 +284,7 @@ export const jobRoutes = [
   route({
     method: "delete",
     path: "/saved-views/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params }) => {
       const removed = await context.db

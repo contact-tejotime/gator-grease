@@ -3,7 +3,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button, Grid, Notice, SelectField, TextField } from "@/components/ui";
 import { send, type ApiFailure } from "@/lib/send";
-import { PORTAL_CHOICES, type StaffMember } from "@/lib/staff";
+import { STAFF_ROLES, type StaffMember } from "@/lib/staff";
 import { phoneLabel, roleLabel } from "@/lib/user";
 
 export type StaffSaved = { member: StaffMember; inviteUrl: string | null };
@@ -17,7 +17,7 @@ type StaffFormProps = {
   children?: ReactNode;
 };
 
-/** Name, mobile, email and portal: for a new invite and for a change. */
+/** Name, mobile, email and role: for a new invite and for a change. */
 export function StaffForm({
   member,
   submitLabel,
@@ -26,11 +26,6 @@ export function StaffForm({
 }: StaffFormProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiFailure | null>(null);
-
-  const current = member?.roles.join(",");
-  const choices = PORTAL_CHOICES.map((roles) => roles.join(","));
-  // Keep a combination this list does not offer.
-  if (current && !choices.includes(current)) choices.push(current);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +40,7 @@ export function StaffForm({
         name: form.get("name"),
         mobile: form.get("mobile"),
         email: form.get("email"),
-        roles: String(form.get("roles")).split(","),
+        roles: [form.get("role")],
       },
     );
     setBusy(false);
@@ -93,14 +88,21 @@ export function StaffForm({
         error={error?.fields.email}
       />
       <SelectField
-        label="Portal"
-        name="roles"
-        defaultValue={current}
+        label="Role"
+        name="role"
+        defaultValue={member?.roles[0]}
+        hint={
+          <>
+            Technician: sees only their own jobs, on the technician site.
+            <br />
+            Admin: does everything, on this site and the technician site.
+          </>
+        }
         error={error?.fields.roles}
       >
-        {choices.map((choice) => (
-          <option key={choice} value={choice}>
-            {roleLabel(choice.split(",") as StaffMember["roles"])}
+        {STAFF_ROLES.map((role) => (
+          <option key={role} value={role}>
+            {roleLabel([role])}
           </option>
         ))}
       </SelectField>

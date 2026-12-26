@@ -18,7 +18,7 @@ import {
 } from "./service.ts";
 import { createSession, endSession } from "./sessions.ts";
 
-const everyone = access.roles("owner", "office", "technician", "customer");
+const everyone = access.roles("admin", "technician", "customer");
 
 /** A password somebody types to log in: any length, but not endless. */
 const typedPassword = z.string().min(1, "Enter your password.").max(200);

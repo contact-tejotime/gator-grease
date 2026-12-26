@@ -42,8 +42,7 @@ import {
 } from "./tech.ts";
 import { createTruck, readTrucks, updateTruck } from "./trucks.ts";
 
-const office = access.roles("owner", "office");
-const owner = access.roles("owner");
+const admin = access.roles("admin");
 const technician = access.roles("technician");
 
 const duration = z
@@ -95,7 +94,7 @@ export const schedulingRoutes = [
   route({
     method: "get",
     path: "/trucks",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => ({
       trucks: await readTrucks(context.db, user.companyId),
     }),
@@ -103,7 +102,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/trucks",
-    access: owner,
+    access: admin,
     body: truckFields.partial({ defaultDriverId: true }),
     status: 201,
     handler: ({ context, user, body }) =>
@@ -112,7 +111,7 @@ export const schedulingRoutes = [
   route({
     method: "patch",
     path: "/trucks/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: truckFields
       .extend({ archived: z.boolean() })
@@ -126,7 +125,7 @@ export const schedulingRoutes = [
   route({
     method: "get",
     path: "/dispatch",
-    access: office,
+    access: admin,
     query: rangeQuery,
     handler: async ({ context, user, query }) => {
       const company = await loadCompany(context.db, user.companyId);
@@ -141,7 +140,7 @@ export const schedulingRoutes = [
   route({
     method: "get",
     path: "/dispatch/suggestions",
-    access: office,
+    access: admin,
     query: z.object({ jobId: z.uuid() }),
     handler: async ({ context, user, query }) => {
       await requireJob(context.db, user.companyId, query.jobId);
@@ -151,7 +150,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/bookings",
-    access: office,
+    access: admin,
     body: bookingFields.partial({
       jobId: true,
       kind: true,
@@ -175,7 +174,7 @@ export const schedulingRoutes = [
   route({
     method: "patch",
     path: "/bookings/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: bookingFields
       .omit({ jobId: true, kind: true })
@@ -188,7 +187,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/bookings/:id/cancel",
-    access: office,
+    access: admin,
     params: idParams,
     body: z
       .strictObject({ tellCustomer: z.boolean().default(true) })
@@ -201,7 +200,7 @@ export const schedulingRoutes = [
   route({
     method: "get",
     path: "/hand-backs/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readHandBack(context, user.companyId, params.id),
@@ -209,7 +208,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/hand-backs/:id/reschedule",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({ date: calendarDate, time: clockTime }),
     handler: ({ context, user, params, body }) =>
@@ -221,7 +220,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/hand-backs/:id/reassign",
-    access: office,
+    access: admin,
     params: idParams,
     body: timeFields,
     handler: ({ context, user, params, body }) =>
@@ -235,7 +234,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/time-offers",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       options: z
@@ -249,7 +248,7 @@ export const schedulingRoutes = [
   route({
     method: "patch",
     path: "/jobs/:id/queue",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       queueId: z.uuid("Choose a queue.").nullable(),
@@ -263,7 +262,7 @@ export const schedulingRoutes = [
   route({
     method: "get",
     path: "/queues",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => ({
       queues: await listQueues(context.db, user.companyId),
     }),
@@ -271,7 +270,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/queues",
-    access: owner,
+    access: admin,
     body: z.strictObject({ name: requiredText("Name the queue.", 60) }),
     status: 201,
     handler: ({ context, user, body }) => createQueue(context, user, body.name),
@@ -279,7 +278,7 @@ export const schedulingRoutes = [
   route({
     method: "patch",
     path: "/queues/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: z
       .strictObject({
@@ -294,7 +293,7 @@ export const schedulingRoutes = [
   route({
     method: "get",
     path: "/closed-days",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => ({
       days: await listClosedDays(context, user.companyId),
     }),
@@ -302,7 +301,7 @@ export const schedulingRoutes = [
   route({
     method: "post",
     path: "/closed-days",
-    access: owner,
+    access: admin,
     body: z.strictObject({
       date: calendarDate,
       reason: requiredText("Say why: Christmas Day.", 80),
@@ -313,7 +312,7 @@ export const schedulingRoutes = [
   route({
     method: "delete",
     path: "/closed-days/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       removeClosedDay(context, user, params.id),

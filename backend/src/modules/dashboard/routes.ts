@@ -20,7 +20,7 @@ import {
   type AskedRange,
 } from "./reports.ts";
 
-const office = access.roles("owner", "office");
+const admin = access.roles("admin");
 
 /** A day of this century: enough for any record, and the charts stay sane. */
 const reportDate = calendarDate.refine(
@@ -54,7 +54,7 @@ const report = <T>(definition: Report<T>) => [
   route({
     method: "get",
     path: `/reports/${definition.name}`,
-    access: office,
+    access: admin,
     query: rangeQuery,
     handler: ({ context, user, query }) =>
       definition.read(context, user.companyId, query),
@@ -62,7 +62,7 @@ const report = <T>(definition: Report<T>) => [
   route({
     method: "get",
     path: `/reports/${definition.name}.csv`,
-    access: office,
+    access: admin,
     query: rangeQuery,
     handler: async ({ context, user, query, response }) =>
       sendDownload(response, {
@@ -80,7 +80,7 @@ export const dashboardRoutes = [
   route({
     method: "get",
     path: "/dashboard",
-    access: office,
+    access: admin,
     query: z.object({ period: z.enum(PERIODS).default("today") }),
     handler: ({ context, user, query }) =>
       readDashboard(context, user.companyId, query.period),
@@ -88,13 +88,13 @@ export const dashboardRoutes = [
   route({
     method: "get",
     path: "/dashboard/needs-you",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => readNeedsYou(context, user.companyId),
   }),
   route({
     method: "get",
     path: "/nav-counts",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => readNavCounts(context, user.companyId),
   }),
   ...report({

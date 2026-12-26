@@ -8,7 +8,7 @@ import { localDay } from "@/lib/format";
 import type { JobTemplate } from "@/lib/jobs";
 import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
-import type { StaffMember } from "@/lib/staff";
+import { techniciansFirst, type StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "New recurring job" };
 
@@ -43,9 +43,8 @@ async function NewContractContent({
       <NewContract
         place={place}
         templates={templates}
-        technicians={staff.filter(
-          (person) =>
-            person.roles.includes("technician") && person.status === "active",
+        technicians={techniciansFirst(staff).filter(
+          (person) => person.status === "active",
         )}
         today={localDay(new Date(), user.company.timeZone)}
       />

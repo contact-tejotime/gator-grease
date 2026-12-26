@@ -10,7 +10,7 @@ import { requireCustomer } from "../customers/service.ts";
 import { loadRoles } from "../auth/sessions.ts";
 
 /*
- * Office staff look at a customer's portal, read only. The office site makes
+ * An admin looks at a customer's portal, read only. The office site makes
  * a link that works once and briefly; opening it on the user site starts a
  * login that reads that customer's records and changes nothing.
  */

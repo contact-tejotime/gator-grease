@@ -122,17 +122,17 @@ describe("numbers", () => {
 describe("database rules", () => {
   it("refuse a row that points into another company", async () => {
     const other = await test.createCompany();
-    const user = await test.createUser(companyId, ["owner"]);
+    const user = await test.createUser(companyId, ["admin"]);
     await expect(
       test.db
         .insert(userRoles)
-        .values({ companyId: other.id, userId: user.id, role: "office" }),
+        .values({ companyId: other.id, userId: user.id, role: "admin" }),
     ).rejects.toThrow();
   });
 
   it("refuse an active login without a password", async () => {
     await expect(
-      test.createUser(companyId, ["owner"], { passwordHash: null }),
+      test.createUser(companyId, ["admin"], { passwordHash: null }),
     ).rejects.toThrow();
   });
 });
@@ -165,7 +165,7 @@ describe("small helpers", () => {
 
 describe("daily clean-up", () => {
   it("removes logins that ran out and keeps the others", async () => {
-    const user = await test.createUser(companyId, ["owner"]);
+    const user = await test.createUser(companyId, ["admin"]);
     const day = 24 * 60 * 60 * 1000;
     await test.db.insert(sessions).values(
       [-1, 1].map((days) => ({
@@ -224,9 +224,6 @@ describe("sample data", () => {
       .select({ role: userRoles.role })
       .from(userRoles)
       .where(and(eq(userRoles.userId, drashya?.id ?? "")));
-    expect(roles.map(({ role }) => role).sort()).toEqual([
-      "office",
-      "technician",
-    ]);
+    expect(roles.map(({ role }) => role).sort()).toEqual(["admin"]);
   });
 });

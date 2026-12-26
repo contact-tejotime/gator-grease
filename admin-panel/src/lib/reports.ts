@@ -2,7 +2,7 @@ import { date, number, wholeMoney } from "./format";
 import type { PaymentState } from "./invoices";
 import { one, type SearchParams } from "./query";
 
-/* The owner's reports: which one, which days, and how their figures read. */
+/* The reports: which one, which days, and how their figures read. */
 
 export const REPORTS = {
   revenue: { tab: "Revenue", title: "Revenue by customer" },

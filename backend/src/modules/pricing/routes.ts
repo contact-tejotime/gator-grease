@@ -19,8 +19,7 @@ import {
   updatePrice,
 } from "./service.ts";
 
-const office = access.roles("owner", "office");
-const owner = access.roles("owner");
+const admin = access.roles("admin");
 const category = z.enum(jobCategory.enumValues);
 
 const priceFields = z.strictObject({
@@ -56,7 +55,7 @@ export const pricingRoutes = [
   route({
     method: "get",
     path: "/price-list",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => ({
       items: await listPrices(context.db, user.companyId),
     }),
@@ -64,7 +63,7 @@ export const pricingRoutes = [
   route({
     method: "post",
     path: "/price-list",
-    access: owner,
+    access: admin,
     body: priceFields.partial({
       capacityFrom: true,
       capacityTo: true,
@@ -82,7 +81,7 @@ export const pricingRoutes = [
   route({
     method: "patch",
     path: "/price-list/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: priceFields.partial().refine(hasChanges, "Nothing to change."),
     handler: ({ context, user, params, body }) =>
@@ -91,7 +90,7 @@ export const pricingRoutes = [
   route({
     method: "delete",
     path: "/price-list/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       removePrice(context, user, params.id),
@@ -99,7 +98,7 @@ export const pricingRoutes = [
   route({
     method: "get",
     path: "/job-templates",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => ({
       templates: await listTemplates(context.db, user.companyId),
     }),
@@ -107,7 +106,7 @@ export const pricingRoutes = [
   route({
     method: "post",
     path: "/job-templates",
-    access: owner,
+    access: admin,
     body: templateFields,
     status: 201,
     handler: ({ context, user, body }) =>
@@ -116,7 +115,7 @@ export const pricingRoutes = [
   route({
     method: "patch",
     path: "/job-templates/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: templateFields
       .partial()
@@ -128,7 +127,7 @@ export const pricingRoutes = [
   route({
     method: "post",
     path: "/pricing/estimate",
-    access: office,
+    access: admin,
     body: z.strictObject({
       locationId: z.uuid("Choose a location."),
       templateId: z.uuid("Choose a job template."),

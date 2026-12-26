@@ -1,7 +1,9 @@
 import { expect } from "@playwright/test";
 import { expectGoodLayout, logInAs, test, unique } from "./helpers";
 
-test("the owner builds a form; the office only reads it", async ({ page }) => {
+test("an admin builds a form; once removed it is only read", async ({
+  page,
+}) => {
   await logInAs(page, "mitul@example.com");
   await page.goto("/forms");
   await expect(
@@ -59,12 +61,13 @@ test("the owner builds a form; the office only reads it", async ({ page }) => {
   await page.getByRole("button", { name: "Save form" }).click();
   await expect(page.getByText("Add the options to choose from.")).toBeVisible();
 
-  // The office reads the form and changes nothing.
+  // Reports made with a removed form still show it. Nothing changes it.
   const url = page.url();
-  await page.context().clearCookies();
-  await logInAs(page, "drashya@example.com");
+  page.once("dialog", (dialog) => void dialog.accept());
+  await page.getByRole("button", { name: "Remove form" }).click();
+  await expect(page).toHaveURL("/forms");
   await page.goto(url);
-  await expect(page.getByText("Only the owner changes forms.")).toBeVisible();
+  await expect(page.getByText("This form was removed.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Save form" })).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Form name" })).toBeDisabled();
 });

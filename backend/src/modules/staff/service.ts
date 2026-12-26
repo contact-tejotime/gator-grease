@@ -34,8 +34,8 @@ import type { CurrentUser } from "../../http/route.ts";
 import { conflict, notFound } from "../../lib/errors.ts";
 import { sortRoles, STAFF_ROLES, type StaffRole } from "../../lib/roles.ts";
 import {
+  ADMIN_RESET_HOURS,
   createResetLink,
-  OWNER_RESET_HOURS,
   sendInvite,
 } from "../auth/password-links.ts";
 import { endAllSessions } from "../auth/sessions.ts";
@@ -206,7 +206,7 @@ async function readUser(tx: Transaction, id: string): Promise<User> {
   return user;
 }
 
-/** One change to staff at a time, so two owners cannot remove each other. */
+/** One change to staff at a time, so two admins cannot remove each other. */
 async function lockStaff(tx: Transaction, companyId: string): Promise<void> {
   await tx
     .select({ id: companies.id })
@@ -215,11 +215,11 @@ async function lockStaff(tx: Transaction, companyId: string): Promise<void> {
     .for("update");
 }
 
-async function requireAnOwner(
+async function requireAnAdmin(
   tx: Transaction,
   companyId: string,
 ): Promise<void> {
-  const owners = await tx
+  const admins = await tx
     .select({ id: users.id })
     .from(users)
     .innerJoin(userRoles, eq(userRoles.userId, users.id))
@@ -227,12 +227,12 @@ async function requireAnOwner(
       and(
         eq(users.companyId, companyId),
         eq(users.status, "active"),
-        eq(userRoles.role, "owner"),
+        eq(userRoles.role, "admin"),
       ),
     )
     .limit(1);
-  if (owners.length === 0) {
-    throw conflict("At least one owner must keep access.");
+  if (admins.length === 0) {
+    throw conflict("At least one admin must keep access.");
   }
 }
 
@@ -325,10 +325,10 @@ export function updateStaff(
       if (
         changes.roles &&
         id === actor.id &&
-        !changes.roles.includes("owner")
+        !changes.roles.includes("admin")
       ) {
-        throw conflict("You cannot take away your own owner access.", {
-          roles: "You cannot take away your own owner access.",
+        throw conflict("You cannot take away your own admin access.", {
+          roles: "You cannot take away your own admin access.",
         });
       }
 
@@ -344,7 +344,7 @@ export function updateStaff(
       }
       if (roles) {
         await saveRoles(tx, { id, companyId: actor.companyId }, roles);
-        await requireAnOwner(tx, actor.companyId);
+        await requireAnAdmin(tx, actor.companyId);
       }
 
       const emailChanged =
@@ -412,9 +412,9 @@ export function createStaffResetLink(
       tx,
       await readUser(tx, id),
       member.roles,
-      { site: null, hours: OWNER_RESET_HOURS, send: false },
+      { site: null, hours: ADMIN_RESET_HOURS, send: false },
     );
-    return { resetUrl, hours: OWNER_RESET_HOURS };
+    return { resetUrl, hours: ADMIN_RESET_HOURS };
   });
 }
 
@@ -431,7 +431,7 @@ export function revokeStaff(
     await tx.update(users).set({ status: "revoked" }).where(eq(users.id, id));
     await endAllSessions(tx, id);
     await tx.delete(authTokens).where(eq(authTokens.userId, id));
-    await requireAnOwner(tx, actor.companyId);
+    await requireAnAdmin(tx, actor.companyId);
     return requireStaff(context, tx, actor.companyId, id);
   });
 }
@@ -578,7 +578,7 @@ export function deleteStaff(
       await endAllSessions(tx, id);
       await tx.delete(authTokens).where(eq(authTokens.userId, id));
     }
-    await requireAnOwner(tx, actor.companyId);
+    await requireAnAdmin(tx, actor.companyId);
     return { keptOnRecords };
   });
 }

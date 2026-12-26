@@ -16,7 +16,7 @@ import { apiGet, getCurrentUser } from "@/lib/api";
 import { date, dateTime, localDay, number, plural } from "@/lib/format";
 import { LOAD_STATUS, type Facility, type Load } from "@/lib/loads";
 import { routes } from "@/lib/routes";
-import type { StaffMember } from "@/lib/staff";
+import { techniciansFirst, type StaffMember } from "@/lib/staff";
 
 export const metadata: Metadata = { title: "Truck load" };
 
@@ -39,11 +39,8 @@ async function LoadContent({ params }: PageProps<"/loads/[id]">) {
   ]);
   const zone = user.company.timeZone;
   const today = localDay(new Date(), zone);
-  const drivers = staff
-    .filter(
-      (person) =>
-        person.roles.includes("technician") && person.status === "active",
-    )
+  const drivers = techniciansFirst(staff)
+    .filter((person) => person.status === "active")
     .map((person) => ({ id: person.id, name: person.name }));
   const status = LOAD_STATUS[load.status];
   const disposal = load.disposal;

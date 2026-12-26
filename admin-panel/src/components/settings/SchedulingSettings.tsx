@@ -18,11 +18,9 @@ import { send } from "@/lib/send";
 export function SchedulingSettings({
   queues,
   closedDays,
-  canEdit,
 }: {
   queues: Queue[];
   closedDays: ClosedDay[];
-  canEdit: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<"queue" | "day" | Queue | null>(null);
@@ -41,11 +39,9 @@ export function SchedulingSettings({
       <div className="card stack">
         <div className="spread">
           <h2>Queues</h2>
-          {canEdit && (
-            <Button variant="secondary" onClick={() => setOpen("queue")}>
-              Add a queue
-            </Button>
-          )}
+          <Button variant="secondary" onClick={() => setOpen("queue")}>
+            Add a queue
+          </Button>
         </div>
         <p className="muted">
           A job that cannot be booked yet goes in a queue, with a date to look
@@ -58,22 +54,18 @@ export function SchedulingSettings({
             {queues.map((queue) => (
               <li key={queue.id} className="spread">
                 <span>{queue.name}</span>
-                {canEdit && (
-                  <span className="row">
-                    <TextButton onClick={() => setOpen(queue)}>
-                      Rename
-                    </TextButton>
-                    <TextButton
-                      onClick={() =>
-                        void act("PATCH", `/queues/${queue.id}`, {
-                          archived: true,
-                        })
-                      }
-                    >
-                      Remove
-                    </TextButton>
-                  </span>
-                )}
+                <span className="row">
+                  <TextButton onClick={() => setOpen(queue)}>Rename</TextButton>
+                  <TextButton
+                    onClick={() =>
+                      void act("PATCH", `/queues/${queue.id}`, {
+                        archived: true,
+                      })
+                    }
+                  >
+                    Remove
+                  </TextButton>
+                </span>
               </li>
             ))}
           </ul>
@@ -82,11 +74,9 @@ export function SchedulingSettings({
       <div className="card stack">
         <div className="spread">
           <h2>Closed days</h2>
-          {canEdit && (
-            <Button variant="secondary" onClick={() => setOpen("day")}>
-              Add a day
-            </Button>
-          )}
+          <Button variant="secondary" onClick={() => setOpen("day")}>
+            Add a day
+          </Button>
         </div>
         <p className="muted">
           Nothing is booked on these days, and contract visits move to the next
@@ -101,13 +91,11 @@ export function SchedulingSettings({
                 <span>
                   <b>{date(day.date, { weekday: "short" })}</b>, {day.reason}
                 </span>
-                {canEdit && (
-                  <TextButton
-                    onClick={() => void act("DELETE", `/closed-days/${day.id}`)}
-                  >
-                    Remove
-                  </TextButton>
-                )}
+                <TextButton
+                  onClick={() => void act("DELETE", `/closed-days/${day.id}`)}
+                >
+                  Remove
+                </TextButton>
               </li>
             ))}
           </ul>

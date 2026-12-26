@@ -64,15 +64,13 @@ test("each role opens only its own pages", async ({ page }) => {
   await expect(missing).toBeVisible();
 });
 
-test("an owner is sent to the office site", async ({ page }) => {
+test("an admin logs in here too, as a technician", async ({ page }) => {
   await page.goto("/login");
   await emailIn(page).fill("mitul@example.com");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByRole("link", { name: "Go there" })).toHaveAttribute(
-    "href",
-    `${OFFICE_SITE}/login`,
-  );
+  await expect(page).toHaveURL("/tech");
+  await expect(page.getByRole("heading", { name: "Hi Mitul" })).toBeVisible();
 });
 
 test("a login from the office site does not open this one", async ({

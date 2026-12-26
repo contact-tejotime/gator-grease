@@ -18,6 +18,7 @@ import {
   type DateString,
 } from "../../lib/dates.ts";
 import { badRequest, notFound } from "../../lib/errors.ts";
+import { STAFF_ROLES } from "../../lib/roles.ts";
 import type { Company } from "../company/company.ts";
 import type { Job } from "../jobs/service.ts";
 
@@ -95,10 +96,20 @@ export type Person = {
   initials: string;
   mobile: string | null;
   email: string;
-  roles: string[];
+  /** Is suggested for visits. Anyone else is only booked by hand. */
+  inField: boolean;
 };
 
-/** Active staff of the company, technicians first. */
+/**
+ * Who does visits: technicians, and an admin who is the usual driver of a
+ * truck. For queries that join users with their roles.
+ */
+export const worksInField = sql<boolean>`(${userRoles.role} = 'technician' or exists (
+  select 1 from ${trucks}
+  where ${trucks.defaultDriverId} = ${users.id} and ${trucks.archivedAt} is null
+))`;
+
+/** Active staff of the company, the people who do visits first. */
 export async function listStaff(
   executor: Executor,
   companyId: string,
@@ -110,20 +121,20 @@ export async function listStaff(
       initials: users.initials,
       mobile: users.mobile,
       email: users.email,
-      roles: sql<string[]>`array_agg(${userRoles.role}::text)`,
+      inField: sql<boolean>`bool_or(${worksInField})`,
     })
     .from(users)
     .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .where(and(eq(users.companyId, companyId), eq(users.status, "active")))
+    .where(
+      and(
+        eq(users.companyId, companyId),
+        eq(users.status, "active"),
+        inArray(userRoles.role, [...STAFF_ROLES]),
+      ),
+    )
     .groupBy(users.id)
     .orderBy(asc(users.createdAt));
-  return rows
-    .filter((row) => !row.roles.includes("customer"))
-    .sort(
-      (a, b) =>
-        Number(b.roles.includes("technician")) -
-        Number(a.roles.includes("technician")),
-    );
+  return rows.sort((a, b) => Number(b.inField) - Number(a.inField));
 }
 
 /** A member of staff who can be given a booking. */

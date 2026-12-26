@@ -53,14 +53,14 @@ export const SAMPLE_PEOPLE: SamplePerson[] = [
     initials: "MC",
     email: "mitul@example.com",
     mobile: "+12395550101",
-    roles: ["owner"],
+    roles: ["admin"],
   },
   {
     name: "Drashya",
     initials: "DR",
     email: "drashya@example.com",
     mobile: "+12395550102",
-    roles: ["office", "technician"],
+    roles: ["admin"],
   },
   {
     name: "Luis Ramos",

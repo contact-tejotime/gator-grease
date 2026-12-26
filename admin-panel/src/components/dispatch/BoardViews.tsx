@@ -100,7 +100,7 @@ export function DayBoard({ board }: { board: BoardData }) {
                     </>
                   ) : (
                     <span className="subline">
-                      {person.technician ? "Set a truck in Settings" : "Office"}
+                      {person.technician ? "Set a truck in Settings" : "Admin"}
                     </span>
                   )}
                 </BoardLaneHeader>

@@ -281,7 +281,7 @@ export async function readBoard(
       id: person.id,
       name: person.name,
       initials: person.initials,
-      technician: person.roles.includes("technician"),
+      technician: person.inField,
       truckId:
         fleet.find((truck) => truck.defaultDriverId === person.id)?.id ?? null,
     })),
@@ -352,9 +352,7 @@ export async function suggestTimes(
     bookingsBetween(db, company, today, addDays(last, 1), { live: true }),
     gallonsOnBoard(db, companyId),
   ]);
-  const technicians = staff.filter((person) =>
-    person.roles.includes("technician"),
-  );
+  const technicians = staff.filter((person) => person.inField);
   const planned = plannedGallons(company, rows);
   const nowMinutes =
     Number(localTime(context.now(), company.timeZone).slice(0, 2)) * 60 +

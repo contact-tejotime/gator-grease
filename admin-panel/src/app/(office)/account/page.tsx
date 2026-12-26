@@ -46,7 +46,7 @@ async function Account() {
             <span className="muted">Access</span>
             <b>{roleLabel(user.roles)}</b>
           </div>
-          <p className="muted">Wrong? The owner can change it in Settings.</p>
+          <p className="muted">Wrong? You can change it in Settings.</p>
         </div>
         <div className="card stack">
           <h2>Change password</h2>

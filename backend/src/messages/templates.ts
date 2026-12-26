@@ -12,13 +12,12 @@ export type MessageContent = {
 };
 
 const ROLE_WORDS: Record<string, string> = {
-  owner: "owner",
-  office: "office",
+  admin: "admin",
   technician: "technician",
   customer: "customer",
 };
 
-/** "office and technician" */
+/** The role as it reads in a sentence: "admin" */
 export const roleWords = (roles: readonly string[]) =>
   roles.map((role) => ROLE_WORDS[role] ?? role).join(" and ");
 

@@ -18,12 +18,12 @@ import {
 const NEW_PASSWORD = "a password for the new person";
 
 /** Invites someone from the Settings page and returns the link. */
-async function invite(page: Page, name: string, email: string, portal: string) {
+async function invite(page: Page, name: string, email: string, role: string) {
   const form = page.locator("#invite-staff");
   await form.getByLabel("Name").fill(name);
   await form.getByLabel("Mobile").fill("(239) 555-0123");
   await form.getByLabel("Email").fill(email);
-  await form.getByLabel("Portal").selectOption({ label: portal });
+  await form.getByLabel("Role").selectOption({ label: role });
   await form.getByRole("button", { name: "Send invite" }).click();
   const link = page.getByLabel(`Invite link for ${name}`);
   await expect(link).toBeVisible();
@@ -33,7 +33,7 @@ async function invite(page: Page, name: string, email: string, portal: string) {
 const rowOf = (page: Page, name: string) =>
   page.getByRole("row").filter({ hasText: name });
 
-test("the owner invites a technician, who starts on a phone", async ({
+test("an admin invites a technician, who starts on a phone", async ({
   page,
   browser,
 }) => {
@@ -41,6 +41,9 @@ test("the owner invites a technician, who starts on a phone", async ({
   await page.goto("/settings");
   await expect(rowOf(page, "Luis Ramos")).toContainText("Active");
   await expect(rowOf(page, "Jay")).toContainText("Invite sent");
+  await expect(
+    page.locator("#invite-staff").getByLabel("Role").getByRole("option"),
+  ).toHaveText(["Technician", "Admin"]);
   await expectGoodLayout(page, "settings");
 
   const name = `Sam ${crypto.randomUUID().slice(0, 6)}`;
@@ -93,7 +96,7 @@ test("the owner invites a technician, who starts on a phone", async ({
   await phone.context().close();
 });
 
-test("the owner deletes a person, once their visits are moved", async ({
+test("an admin deletes a person, once their visits are moved", async ({
   page,
   browser,
 }) => {
@@ -170,7 +173,7 @@ test("the owner deletes a person, once their visits are moved", async ({
   await phone.context().close();
 });
 
-test("the owner changes a person and makes a password link", async ({
+test("an admin changes a person and makes a password link", async ({
   page,
   browser,
 }) => {
@@ -178,7 +181,7 @@ test("the owner changes a person and makes a password link", async ({
   await page.goto("/settings");
   const email = newEmail();
   const name = `Kim ${crypto.randomUUID().slice(0, 6)}`;
-  const link = await invite(page, name, email, "Office");
+  const link = await invite(page, name, email, "Admin");
   expect(link).toContain(`${OFFICE_SITE}/invite/`);
 
   const desk = await (await browser.newContext()).newPage();
@@ -190,9 +193,10 @@ test("the owner changes a person and makes a password link", async ({
   await expect(desk.getByRole("heading", { level: 1 })).toHaveText(/, Kim$/);
   await desk.goto(`${OFFICE_SITE}/settings`);
   await expect(desk.getByRole("heading", { name: "Settings" })).toBeVisible();
-  // Office staff see the list, without any way to change it.
-  await expect(rowOf(desk, "Luis Ramos")).toBeVisible();
-  await expect(desk.locator("main").getByRole("button")).toHaveCount(0);
+  // Every admin can change the staff, not only the first one.
+  await expect(
+    desk.getByRole("button", { name: "Edit Luis Ramos" }),
+  ).toBeVisible();
 
   await page.reload();
   await page.getByRole("button", { name: `Edit ${name}` }).click();
@@ -206,11 +210,19 @@ test("the owner changes a person and makes a password link", async ({
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByText("Enter a 10-digit number")).toBeVisible();
   await dialog.getByLabel("Mobile").fill("239-555-0177");
-  await dialog
-    .getByLabel("Portal")
-    .selectOption({ label: "Office and technician" });
+  const role = dialog.getByLabel("Role");
+  await expect(role).toHaveValue("admin");
+  await role.selectOption({ label: "Technician" });
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(rowOf(page, name)).toContainText("Office and technician");
+  await expect(rowOf(page, name)).toContainText("Technician");
+  // This site is closed to a technician, from the next click on.
+  await desk.reload();
+  await expect(desk).toHaveURL(/\/login\?next=%2Fsettings$/);
+
+  await page.getByRole("button", { name: `Edit ${name}` }).click();
+  await role.selectOption({ label: "Admin" });
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(rowOf(page, name)).toContainText("Admin");
 
   await page.getByRole("button", { name: `Edit ${name}` }).click();
   await page
@@ -243,7 +255,7 @@ test("someone changes their own password", async ({ page }) => {
   await logInAs(page, "mitul@example.com");
   await page.goto("/settings");
   const email = newEmail();
-  const link = await invite(page, "Pat Lee", email, "Office");
+  const link = await invite(page, "Pat Lee", email, "Admin");
   await page.context().clearCookies();
   await page.goto(link);
   await page.getByLabel("New password", { exact: true }).fill(PASSWORD);

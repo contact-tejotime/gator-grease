@@ -11,10 +11,10 @@ const idOf = (answer: { body: unknown; status: number }) => {
   return (answer.body as { id: string }).id;
 };
 
-/** The price list and two templates of the design, saved by the owner. */
-export async function addPrices(owner: Call) {
+/** The price list and two templates of the design, saved by an admin. */
+export async function addPrices(admin: Call) {
   const price = async (body: object) =>
-    idOf(await owner("post", "/price-list", body));
+    idOf(await admin("post", "/price-list", body));
   await price({
     code: "50",
     description: "25 to 50 gallons",
@@ -44,7 +44,7 @@ export async function addPrices(owner: Call) {
   });
   const template = async (name: string, category: string) =>
     idOf(
-      await owner("post", "/job-templates", {
+      await admin("post", "/job-templates", {
         name,
         description: name,
         instructions: "Fill in the report on site.",

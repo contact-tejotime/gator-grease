@@ -26,7 +26,7 @@ export default function PortalLayout({ children }: LayoutProps<"/portal">) {
 
 async function Person() {
   const user = await getCurrentUser();
-  // Office staff looking on have no account on this site.
+  // An admin looking on changes nothing here, not even their own account.
   if (user.readOnly) return null;
   return (
     <span className="person">
@@ -36,7 +36,7 @@ async function Person() {
   );
 }
 
-/** Office staff looking at the portal: whose it is, and the way out. */
+/** An admin looking at the portal: whose it is, and the way out. */
 async function LookingOn() {
   const user = await getCurrentUser();
   if (!user.readOnly) return null;

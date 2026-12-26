@@ -2029,7 +2029,7 @@ textarea.field {
   background: var(--color-surface-subtle);
 }
 
-/* Office staff looking at a customer's portal: whose it is, and the way out. */
+/* An admin looking at a customer's portal: whose it is, and the way out. */
 .looking-on {
   display: flex;
   flex-wrap: wrap;

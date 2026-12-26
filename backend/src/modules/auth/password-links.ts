@@ -21,8 +21,8 @@ import { endAllSessions, loadRoles } from "./sessions.ts";
 const HOUR = 60 * 60 * 1000;
 export const INVITE_DAYS = 7;
 export const RESET_HOURS = 2;
-/** The owner may hand over a reset link in person, so it lasts longer. */
-export const OWNER_RESET_HOURS = 24;
+/** An admin may hand over a reset link in person, so it lasts longer. */
+export const ADMIN_RESET_HOURS = 24;
 
 export type Purpose = "invite" | "reset";
 type LinkUser = typeof users.$inferSelect;

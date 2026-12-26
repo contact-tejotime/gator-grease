@@ -1,4 +1,4 @@
-export type Role = "owner" | "office" | "technician" | "customer";
+export type Role = "admin" | "technician" | "customer";
 
 /** The signed-in person, as the API describes them. */
 export type CurrentUser = {
@@ -28,17 +28,11 @@ export const initials = (name: string) =>
     .toUpperCase();
 
 const ROLE_NAMES: Record<Role, string> = {
-  owner: "Owner",
-  office: "Office",
+  admin: "Admin",
   technician: "Technician",
   customer: "Customer",
 };
 
-/** "Office and technician" */
-export function roleLabel(roles: readonly Role[]): string {
-  return roles
-    .map((role, index) =>
-      index === 0 ? ROLE_NAMES[role] : ROLE_NAMES[role].toLowerCase(),
-    )
-    .join(" and ");
-}
+/** "Admin". The API sends a list; everyone has one role. */
+export const roleLabel = (roles: readonly Role[]) =>
+  roles.map((role) => ROLE_NAMES[role]).join(", ");

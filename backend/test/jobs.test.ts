@@ -27,6 +27,7 @@ type JobAnswer = {
 let companyId: string;
 let owner: Call;
 let office: Call;
+let technician: Call;
 let stranger: Call;
 let cleaningId: string;
 let emergencyId: string;
@@ -47,16 +48,17 @@ beforeAll(async () => {
     .update(companies)
     .set({ laborCentsPerHour: 2800, fuelCentsPerJob: 900 })
     .where(eq(companies.id, companyId));
-  owner = await test.as(await test.createUser(companyId, ["owner"]));
+  owner = await test.as(await test.createUser(companyId, ["admin"]));
   office = await test.as(
-    await test.createUser(companyId, ["office"], {
+    await test.createUser(companyId, ["admin"], {
       name: "Drashya",
       email: "office@company.test",
     }),
   );
+  technician = await test.as(await test.createUser(companyId, ["technician"]));
   ({ cleaningId, emergencyId } = await addPrices(owner));
   const other = await test.createCompany("Other Grease");
-  stranger = await test.as(await test.createUser(other.id, ["owner"]));
+  stranger = await test.as(await test.createUser(other.id, ["admin"]));
 });
 
 describe("steps of the job card", () => {
@@ -128,8 +130,8 @@ describe("price rules, with the numbers of the design", () => {
 });
 
 describe("prices and templates", () => {
-  it("lets the owner change them, and office staff only read", async () => {
-    await office("post", "/price-list", {
+  it("are changed by an admin, not by a technician", async () => {
+    await technician("post", "/price-list", {
       code: "x",
       description: "x",
       unitPriceCents: 1,
@@ -501,7 +503,7 @@ describe("the jobs list", () => {
     const closed = await newJob();
     await office("post", `/jobs/${closed.job.id}/cancel`, {});
     test.moveClock(40 * 24 * 60 * 60 * 1000);
-    const later = await test.as(await test.createUser(companyId, ["office"]));
+    const later = await test.as(await test.createUser(companyId, ["admin"]));
     const numbers = async (query: string) => {
       const all: number[] = [];
       for (let page = 1; page < 5; page++) {
@@ -535,8 +537,8 @@ describe("the jobs list", () => {
 });
 
 describe("company details", () => {
-  it("are changed by the owner only", async () => {
-    await office("patch", "/company", { name: "X" }).expect(403);
+  it("are changed by an admin, not by a technician", async () => {
+    await technician("patch", "/company", { name: "X" }).expect(403);
     const bad = await owner("patch", "/company", { taxRateBasisPoints: 9000 });
     expect(bad.status).toBe(400);
     const saved = await owner("patch", "/company", {

@@ -1,7 +1,12 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { bookings, messages, users } from "../src/db/schema/index.ts";
+import {
+  bookings,
+  messages,
+  userRoles,
+  users,
+} from "../src/db/schema/index.ts";
 import { addDays, localDate, weekday } from "../src/lib/dates.ts";
 import type { StaffMember } from "../src/modules/staff/service.ts";
 import {
@@ -17,7 +22,7 @@ const test = await createTestApp({ messagesOn: true });
 type Caller = Awaited<ReturnType<typeof test.as>>;
 
 let companyId: string;
-let owner: TestUser;
+let admin: TestUser;
 let call: Caller;
 
 type InviteAnswer = { member: StaffMember; inviteUrl: string };
@@ -35,8 +40,8 @@ const invite = async (details: object = {}) => {
 
 beforeAll(async () => {
   companyId = (await test.createCompany("Gator Test")).id;
-  owner = await test.createUser(companyId, ["owner"], { name: "Olive" });
-  call = await test.as(owner);
+  admin = await test.createUser(companyId, ["admin"], { name: "Olive" });
+  call = await test.as(admin);
 });
 
 describe("invite", () => {
@@ -94,21 +99,19 @@ describe("invite", () => {
     }
   });
 
-  it("sends office staff to the office site", async () => {
-    const { member, inviteUrl } = await invite({
-      roles: ["technician", "office", "office"],
-    });
-    expect(member.roles).toEqual(["office", "technician"]);
+  it("sends an admin to the office site", async () => {
+    const { member, inviteUrl } = await invite({ roles: ["admin"] });
+    expect(member.roles).toEqual(["admin"]);
     expect(inviteUrl).toContain("http://admin.test/invite/");
   });
 
   it("refuses an email that already has a login, also in another company", async () => {
     const other = await test.createCompany("Other");
-    const taken = await test.createUser(other.id, ["owner"]);
+    const taken = await test.createUser(other.id, ["admin"]);
     const answer = await call("post", "/staff", {
       name: "Copy",
       email: taken.email,
-      roles: ["office"],
+      roles: ["admin"],
     });
     expect(answer.status).toBe(409);
     expect(errorOf(answer).fields).toHaveProperty("email");
@@ -116,6 +119,9 @@ describe("invite", () => {
 
   it.each([
     ["no roles", { roles: [] }, "roles"],
+    ["two roles", { roles: ["admin", "technician"] }, "roles"],
+    ["the old owner role", { roles: ["owner"] }, "roles.0"],
+    ["the old office role", { roles: ["office"] }, "roles.0"],
     ["the customer role", { roles: ["customer"] }, "roles.0"],
     ["a bad email", { email: "jay" }, "email"],
     ["no name", { name: "  " }, "name"],
@@ -149,7 +155,7 @@ describe("invite", () => {
   });
 
   it("is not sent again to someone who already accepted", async () => {
-    await call("post", `/staff/${owner.id}/resend-invite`).expect(409);
+    await call("post", `/staff/${admin.id}/resend-invite`).expect(409);
   });
 });
 
@@ -157,7 +163,7 @@ describe("without email and text keys", () => {
   it("still works and says that nothing was sent", async () => {
     const quiet = await createTestApp();
     const company = await quiet.createCompany();
-    const boss = await quiet.as(await quiet.createUser(company.id, ["owner"]));
+    const boss = await quiet.as(await quiet.createUser(company.id, ["admin"]));
     const answer = await boss("post", "/staff", {
       name: "Jay",
       email: newEmail(),
@@ -179,8 +185,8 @@ describe("without email and text keys", () => {
 describe("list", () => {
   it("shows staff of this company only, and no customers", async () => {
     const company = await test.createCompany();
-    const boss = await test.createUser(company.id, ["owner"], { name: "Boss" });
-    await test.createUser(company.id, ["office"], { name: "Desk" });
+    const boss = await test.createUser(company.id, ["admin"], { name: "Boss" });
+    await test.createUser(company.id, ["admin"], { name: "Desk" });
     await test.createUser(company.id, ["customer"], { name: "Restaurant" });
     const answer = await (await test.as(boss))("get", "/staff");
     const { staff } = answer.body as { staff: StaffMember[] };
@@ -191,7 +197,7 @@ describe("list", () => {
 
 describe("change", () => {
   it("changes details and roles at once, without a new login", async () => {
-    const user = await test.createUser(companyId, ["office"]);
+    const user = await test.createUser(companyId, ["admin"]);
     const theirs = await test.as(user);
     await theirs("get", "/staff").expect(200);
 
@@ -208,7 +214,7 @@ describe("change", () => {
   });
 
   it("explains what is wrong with a mobile number", async () => {
-    const answer = await call("patch", `/staff/${owner.id}`, { mobile: "123" });
+    const answer = await call("patch", `/staff/${admin.id}`, { mobile: "123" });
     expect(answer.status).toBe(400);
     expect(errorOf(answer).fields?.mobile).toMatch(/^Enter a 10-digit number/);
   });
@@ -223,40 +229,55 @@ describe("change", () => {
     expect(test.outbox.emails.at(-1)?.to).toBe(email);
   });
 
-  it("does not let owners lock themselves out", async () => {
-    await call("patch", `/staff/${owner.id}`, { roles: ["office"] }).expect(
-      409,
-    );
-    await call("post", `/staff/${owner.id}/revoke`).expect(409);
+  it("does not let admins lock themselves out", async () => {
+    const answer = await call("patch", `/staff/${admin.id}`, {
+      roles: ["technician"],
+    });
+    expect(answer.status).toBe(409);
+    expect(errorOf(answer).fields).toHaveProperty("roles");
+    await call("post", `/staff/${admin.id}/revoke`).expect(409);
   });
 
-  it("keeps one owner when two owners remove each other at once", async () => {
-    const company = await test.createCompany();
-    const first = await test.createUser(company.id, ["owner"]);
-    const second = await test.createUser(company.id, ["owner"]);
-    const [callFirst, callSecond] = [
-      await test.as(first),
-      await test.as(second),
-    ];
-    await Promise.all([
-      callFirst("post", `/staff/${second.id}/revoke`),
-      callSecond("post", `/staff/${first.id}/revoke`),
-    ]);
-    const left = await test.db
-      .select()
-      .from(users)
-      .where(eq(users.companyId, company.id));
-    expect(left.filter((user) => user.status === "active")).toHaveLength(1);
-  });
+  it.each([
+    ["revoke", "post", "/revoke", undefined],
+    ["demote", "patch", "", { roles: ["technician"] }],
+  ] as const)(
+    "keeps one admin when two admins %s each other at once",
+    async (_name, method, action, body) => {
+      const company = await test.createCompany();
+      const first = await test.createUser(company.id, ["admin"]);
+      const second = await test.createUser(company.id, ["admin"]);
+      const [callFirst, callSecond] = [
+        await test.as(first),
+        await test.as(second),
+      ];
+      await Promise.all([
+        callFirst(method, `/staff/${second.id}${action}`, body),
+        callSecond(method, `/staff/${first.id}${action}`, body),
+      ]);
+      const left = await test.db
+        .select({ id: users.id })
+        .from(users)
+        .innerJoin(userRoles, eq(userRoles.userId, users.id))
+        .where(
+          and(
+            eq(users.companyId, company.id),
+            eq(users.status, "active"),
+            eq(userRoles.role, "admin"),
+          ),
+        );
+      expect(left).toHaveLength(1);
+    },
+  );
 
   it("refuses an empty change", async () => {
-    await call("patch", `/staff/${owner.id}`, {}).expect(400);
+    await call("patch", `/staff/${admin.id}`, {}).expect(400);
   });
 });
 
 describe("revoke and restore", () => {
   it("ends every login at once and can be undone", async () => {
-    const user = await test.createUser(companyId, ["office", "technician"]);
+    const user = await test.createUser(companyId, ["admin"]);
     const office = await test.as(user, "admin");
     const phone = await test.as(user, "user");
 
@@ -443,10 +464,10 @@ describe("delete", () => {
     expect(answer.body).toEqual({ keptOnRecords: true });
   });
 
-  it("keeps one owner when two owners delete each other at once", async () => {
+  it("keeps one admin when two admins delete each other at once", async () => {
     const company = await test.createCompany();
-    const first = await test.createUser(company.id, ["owner"]);
-    const second = await test.createUser(company.id, ["owner"]);
+    const first = await test.createUser(company.id, ["admin"]);
+    const second = await test.createUser(company.id, ["admin"]);
     const [callFirst, callSecond] = [
       await test.as(first),
       await test.as(second),
@@ -463,13 +484,13 @@ describe("delete", () => {
   });
 
   it("refuses your own login", async () => {
-    const answer = await call("delete", `/staff/${owner.id}`);
+    const answer = await call("delete", `/staff/${admin.id}`);
     expect(answer.status).toBe(409);
     expect(errorOf(answer).message).toBe("You cannot delete yourself.");
   });
 });
 
-describe("password link from the owner", () => {
+describe("password link from an admin", () => {
   it("lets an active person choose a new password", async () => {
     const user = await test.createUser(companyId, ["technician"]);
     const answer = await call("post", `/staff/${user.id}/reset-link`);
@@ -482,7 +503,7 @@ describe("password link from the owner", () => {
     await test
       .guest("user")("post", "/auth/reset-password", {
         token: tokenOf(resetUrl),
-        password: "chosen with the owner",
+        password: "chosen with the admin",
       })
       .expect(200);
   });
@@ -496,7 +517,7 @@ describe("password link from the owner", () => {
 describe("other companies", () => {
   it("are out of reach on every staff route", async () => {
     const other = await test.createCompany("Other");
-    const stranger = await test.createUser(other.id, ["office"], {
+    const stranger = await test.createUser(other.id, ["admin"], {
       name: "Stranger",
     });
     const base = `/staff/${stranger.id}`;

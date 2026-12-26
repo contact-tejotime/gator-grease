@@ -210,10 +210,10 @@ beforeAll(async () => {
   const company = await test.createCompany("Load Grease");
   companyId = company.id;
   owner = await test.as(
-    await test.createUser(company.id, ["owner"], { name: "Mitul" }),
+    await test.createUser(company.id, ["admin"], { name: "Mitul" }),
   );
   office = await test.as(
-    await test.createUser(company.id, ["office"], { name: "Office Person" }),
+    await test.createUser(company.id, ["admin"], { name: "Office Person" }),
   );
   luis = await test.createUser(company.id, ["technician"], {
     name: "Luis Ramos",
@@ -232,10 +232,10 @@ beforeAll(async () => {
 
   const other = await test.createCompany("Other Load Grease");
   otherOffice = await test.as(
-    await test.createUser(other.id, ["office"], { name: "Other Office" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Office" }),
   );
   otherOwner = await test.as(
-    await test.createUser(other.id, ["owner"], { name: "Other Owner" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Owner" }),
   );
   otherPhone = await test.as(
     await test.createUser(other.id, ["technician"], { name: "Other Tech" }),
@@ -385,11 +385,13 @@ describe("manifest rules", () => {
 });
 
 describe("settings", () => {
-  it("keeps one disposal facility; only the owner changes it", async () => {
+  it("keeps one disposal facility; a technician cannot change it", async () => {
     expect((await office("get", "/disposal-facility")).body).toEqual({
       facility: null,
     });
-    await office("patch", "/disposal-facility", { name: "Mine" }).expect(403);
+    await luisPhone("patch", "/disposal-facility", { name: "Mine" }).expect(
+      403,
+    );
     const nameless = await owner("patch", "/disposal-facility", {
       city: "Fort Myers",
     });
@@ -427,7 +429,7 @@ describe("settings", () => {
     });
   });
 
-  it("starts with Florida's rule, which the owner may change", async () => {
+  it("starts with Florida's rule, which an admin may change", async () => {
     const list = (await office("get", "/manifest-rules")).body as {
       rules: (Json & { state: string; days: number; yearsKept: number })[];
     };
@@ -435,7 +437,7 @@ describe("settings", () => {
       expect.objectContaining({ state: "FL", days: 30, yearsKept: 1 }),
     ]);
     const id = list.rules[0]?.id ?? "";
-    await office("patch", `/manifest-rules/${id}`, { days: 20 }).expect(403);
+    await luisPhone("patch", `/manifest-rules/${id}`, { days: 20 }).expect(403);
     await otherOwner("patch", `/manifest-rules/${id}`, { days: 20 }).expect(
       404,
     );
@@ -760,7 +762,7 @@ describe("truck loads", () => {
     const load = await dispose(open?.id ?? "", 45);
     const paper = load.pickups[0]?.manifest?.id ?? "";
     // The same company, through a server without email keys.
-    const officeUser = await quiet.createUser(companyId, ["office"], {
+    const officeUser = await quiet.createUser(companyId, ["admin"], {
       name: "Quiet Office",
     });
     const quietOffice = await quiet.as(officeUser);

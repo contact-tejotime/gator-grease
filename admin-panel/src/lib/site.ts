@@ -13,4 +13,4 @@ export const PUBLIC_PATHS = [
 ];
 
 export const SITE_TITLE = "Gator Grease CRM";
-export const SITE_DESCRIPTION = "Office portal for owners and office staff.";
+export const SITE_DESCRIPTION = "Office portal for admins.";

@@ -86,19 +86,19 @@ describe("route rules", () => {
         ? [`${item.method} ${item.path}: ${item.access.roles.join(", ")}`]
         : [],
     );
-    const everyone = "owner, office, technician, customer";
+    const everyone = "admin, technician, customer";
     expect(table).toEqual([
       `get /auth/me: ${everyone}`,
       `post /auth/logout: ${everyone}`,
       `post /auth/change-password: ${everyone}`,
-      "get /staff: owner, office",
-      "post /staff: owner",
-      "patch /staff/:id: owner",
-      "post /staff/:id/resend-invite: owner",
-      "post /staff/:id/reset-link: owner",
-      "post /staff/:id/revoke: owner",
-      "post /staff/:id/restore: owner",
-      "delete /staff/:id: owner",
+      "get /staff: admin",
+      "post /staff: admin",
+      "patch /staff/:id: admin",
+      "post /staff/:id/resend-invite: admin",
+      "post /staff/:id/reset-link: admin",
+      "post /staff/:id/revoke: admin",
+      "post /staff/:id/restore: admin",
+      "delete /staff/:id: admin",
       `get /files/:id: ${everyone}`,
       ...[
         "get /customers",
@@ -122,16 +122,16 @@ describe("route rules", () => {
         "patch /authorities/:id",
         "get /search",
         "get /company",
-      ].map((name) => `${name}: owner, office`),
-      "patch /company: owner",
-      "put /company/logo: owner",
-      "get /price-list: owner, office",
-      "post /price-list: owner",
-      "patch /price-list/:id: owner",
-      "delete /price-list/:id: owner",
-      "get /job-templates: owner, office",
-      "post /job-templates: owner",
-      "patch /job-templates/:id: owner",
+      ].map((name) => `${name}: admin`),
+      "patch /company: admin",
+      "put /company/logo: admin",
+      "get /price-list: admin",
+      "post /price-list: admin",
+      "patch /price-list/:id: admin",
+      "delete /price-list/:id: admin",
+      "get /job-templates: admin",
+      "post /job-templates: admin",
+      "patch /job-templates/:id: admin",
       ...[
         "post /pricing/estimate",
         "get /jobs",
@@ -152,10 +152,10 @@ describe("route rules", () => {
         "get /saved-views",
         "post /saved-views",
         "delete /saved-views/:id",
-      ].map((name) => `${name}: owner, office`),
-      "get /trucks: owner, office",
-      "post /trucks: owner",
-      "patch /trucks/:id: owner",
+      ].map((name) => `${name}: admin`),
+      "get /trucks: admin",
+      "post /trucks: admin",
+      "patch /trucks/:id: admin",
       ...[
         "get /dispatch",
         "get /dispatch/suggestions",
@@ -168,12 +168,12 @@ describe("route rules", () => {
         "post /jobs/:id/time-offers",
         "patch /jobs/:id/queue",
         "get /queues",
-      ].map((name) => `${name}: owner, office`),
-      "post /queues: owner",
-      "patch /queues/:id: owner",
-      "get /closed-days: owner, office",
-      "post /closed-days: owner",
-      "delete /closed-days/:id: owner",
+      ].map((name) => `${name}: admin`),
+      "post /queues: admin",
+      "patch /queues/:id: admin",
+      "get /closed-days: admin",
+      "post /closed-days: admin",
+      "delete /closed-days/:id: admin",
       ...[
         "get /tech/today",
         "get /tech/jobs/:id",
@@ -193,15 +193,15 @@ describe("route rules", () => {
         "post /contracts/:id/cancel-request",
         "post /contracts/:id/end",
         "put /contracts/:id/agreement",
-      ].map((name) => `${name}: owner, office`),
-      // Forms: the office may read them, only the owner changes them.
-      "get /forms: owner, office",
-      "post /forms: owner",
-      "get /forms/:id: owner, office",
-      "put /forms/:id: owner",
-      "post /forms/:id/duplicate: owner",
-      "delete /forms/:id: owner",
-      "get /forms/:id/export: owner, office",
+      ].map((name) => `${name}: admin`),
+      // Forms.
+      "get /forms: admin",
+      "post /forms: admin",
+      "get /forms/:id: admin",
+      "put /forms/:id: admin",
+      "post /forms/:id/duplicate: admin",
+      "delete /forms/:id: admin",
+      "get /forms/:id/export: admin",
       ...[
         "get /tech/jobs/:id/report",
         "put /tech/jobs/:id/report/answers/:questionId",
@@ -220,7 +220,7 @@ describe("route rules", () => {
         "get /jobs/:id/photos",
         "get /jobs/:id/photos.zip",
         "post /jobs/:id/photos",
-      ].map((name) => `${name}: owner, office`),
+      ].map((name) => `${name}: admin`),
       // Loads and manifests: office work. The disposal run is on the phone.
       ...[
         "get /loads",
@@ -229,7 +229,7 @@ describe("route rules", () => {
         "put /loads/:id/disposal",
         "put /loads/:id/ticket-photo",
         "post /loads/:id/close",
-      ].map((name) => `${name}: owner, office`),
+      ].map((name) => `${name}: admin`),
       ...[
         "get /tech/loads/current",
         "get /tech/loads/:id",
@@ -243,10 +243,10 @@ describe("route rules", () => {
         "get /manifests/:id/pdf",
         "post /manifests/:id/send",
         "get /disposal-facility",
-      ].map((name) => `${name}: owner, office`),
-      "patch /disposal-facility: owner",
-      "get /manifest-rules: owner, office",
-      "patch /manifest-rules/:id: owner",
+      ].map((name) => `${name}: admin`),
+      "patch /disposal-facility: admin",
+      "get /manifest-rules: admin",
+      "patch /manifest-rules/:id: admin",
       // Invoices and payments: office work. On site, only "Take payment".
       ...[
         "get /invoices",
@@ -260,7 +260,7 @@ describe("route rules", () => {
         "post /invoices/:id/void",
         "post /invoices/:id/payments",
         "post /invoices/:id/release-report",
-      ].map((name) => `${name}: owner, office`),
+      ].map((name) => `${name}: admin`),
       ...[
         "get /tech/jobs/:id/payment",
         "post /tech/jobs/:id/payment",
@@ -286,8 +286,8 @@ describe("route rules", () => {
         "post /service-requests/:id/convert",
         "post /service-requests/:id/close",
         "post /customers/:id/view-as",
-      ].map((name) => `${name}: owner, office`),
-      // The dashboard, the sidebar counts and the owner's reports.
+      ].map((name) => `${name}: admin`),
+      // The dashboard, the sidebar counts and the reports.
       ...[
         "get /dashboard",
         "get /dashboard/needs-you",
@@ -295,14 +295,14 @@ describe("route rules", () => {
         ...["revenue", "gallons", "technicians", "receivables"].flatMap(
           (name) => [`get /reports/${name}`, `get /reports/${name}.csv`],
         ),
-      ].map((name) => `${name}: owner, office`),
+      ].map((name) => `${name}: admin`),
     ]);
   });
 
   const good = route({
     method: "get",
     path: "/things",
-    access: access.roles("owner"),
+    access: access.roles("admin"),
     handler: () => Promise.resolve({}),
   });
 
@@ -328,23 +328,23 @@ describe("route rules", () => {
 });
 
 describe("two sites", () => {
-  it("does not accept a phone login on the office site", async () => {
-    const both = await test.createUser(people.owner.companyId, [
-      "office",
-      "technician",
-    ]);
-    expect(homeSite(both.roles)).toBe("admin");
+  it("lets an admin work on both, with a login for each", async () => {
+    const { admin } = people;
+    expect(homeSite(admin.roles)).toBe("admin");
 
-    const phone = await test.as(both, "user");
+    // On the other site they are a technician: no office work from there.
+    const phone = await test.as(admin, "user");
     expect((await phone("get", "/auth/me")).body).toMatchObject({
       roles: ["technician"],
     });
+    expect((await phone("get", "/tech/today")).status).toBe(200);
     expect((await phone("get", "/staff")).status).toBe(403);
 
-    const office = await test.as(both, "admin");
+    const office = await test.as(admin, "admin");
     expect((await office("get", "/auth/me")).body).toMatchObject({
-      roles: ["office"],
+      roles: ["admin"],
     });
     expect((await office("get", "/staff")).status).toBe(200);
+    expect((await office("get", "/tech/today")).status).toBe(403);
   });
 });

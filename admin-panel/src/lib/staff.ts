@@ -15,11 +15,11 @@ export type StaffMember = {
   invite: { state: "sent" | "sending" | "not_sent"; expired: boolean } | null;
 };
 
-/** The choices of the "Portal" list. */
-export const PORTAL_CHOICES: StaffRole[][] = [
-  ["technician"],
-  ["office"],
-  ["office", "technician"],
-  ["owner"],
-  ["owner", "technician"],
+/** The choices of the "Role" list. A new person starts with the first. */
+export const STAFF_ROLES: readonly StaffRole[] = ["technician", "admin"];
+
+/** Who a job can be given to: technicians first, then admins. */
+export const techniciansFirst = (staff: readonly StaffMember[]) => [
+  ...staff.filter((person) => person.roles.includes("technician")),
+  ...staff.filter((person) => !person.roles.includes("technician")),
 ];

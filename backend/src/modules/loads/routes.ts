@@ -38,8 +38,7 @@ import {
   sendManifest,
 } from "./manifests.ts";
 
-const office = access.roles("owner", "office");
-const owner = access.roles("owner");
+const admin = access.roles("admin");
 const technician = access.roles("technician");
 
 /** A drawn signature: the PNG of the signature pad. */
@@ -89,13 +88,13 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/loads",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => readLoads(context, user),
   }),
   route({
     method: "post",
     path: "/loads",
-    access: office,
+    access: admin,
     status: 201,
     body: z.strictObject({
       truckId: z.uuid("Choose a truck."),
@@ -107,14 +106,14 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/loads/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) => readLoad(context, user, params.id),
   }),
   route({
     method: "put",
     path: "/loads/:id/disposal",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       ...disposalFields,
@@ -126,7 +125,7 @@ export const loadRoutes = [
   route({
     method: "put",
     path: "/loads/:id/ticket-photo",
-    access: office,
+    access: admin,
     params: idParams,
     upload: PHOTO,
     handler: ({ context, user, params, file }) =>
@@ -135,7 +134,7 @@ export const loadRoutes = [
   route({
     method: "post",
     path: "/loads/:id/close",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({ note: optionalText(1000).default(null) }),
     handler: ({ context, user, params, body }) =>
@@ -197,7 +196,7 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/manifests",
-    access: office,
+    access: admin,
     query: z.object({
       view: z.enum(["to_send", "sent", "all"]).default("to_send"),
       loadId: z.uuid().optional(),
@@ -207,7 +206,7 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/manifests/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readManifest(context, user, params.id),
@@ -215,7 +214,7 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/manifests/:id/pdf",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params, response }) => {
       const pdf = await readManifestPdf(context, user, params.id);
@@ -229,7 +228,7 @@ export const loadRoutes = [
   route({
     method: "post",
     path: "/manifests/:id/send",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       how: z.enum(["email", "hand"]).default("email"),
@@ -242,7 +241,7 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/disposal-facility",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => ({
       facility: await readFacility(context.db, user.companyId),
     }),
@@ -250,7 +249,7 @@ export const loadRoutes = [
   route({
     method: "patch",
     path: "/disposal-facility",
-    access: owner,
+    access: admin,
     body: facilityFields.partial(),
     handler: async ({ context, user, body }) => {
       if (!hasChanges(body)) throw badRequest("Change something first.");
@@ -266,7 +265,7 @@ export const loadRoutes = [
   route({
     method: "get",
     path: "/manifest-rules",
-    access: office,
+    access: admin,
     handler: async ({ context, user }) => {
       await ensureFloridaRule(context.db, user.companyId);
       return { rules: await listRules(context.db, user.companyId) };
@@ -275,7 +274,7 @@ export const loadRoutes = [
   route({
     method: "patch",
     path: "/manifest-rules/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: ruleFields.partial(),
     handler: async ({ context, user, params, body }) => {

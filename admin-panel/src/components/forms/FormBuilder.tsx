@@ -23,8 +23,6 @@ import {
 import { routes } from "@/lib/routes";
 import { send } from "@/lib/send";
 
-type FormBuilderProps = { form: FormView; canEdit: boolean };
-
 /** A key the API accepts. New questions get one at once, so rules can point at them. */
 const newKey = () =>
   `q_${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`;
@@ -46,8 +44,9 @@ const draftOf = (form: FormView): DraftQuestion[] =>
 const hasChoices = (type: AnswerType) =>
   type === "single_choice" || type === "multiple_choice";
 
-/** Office 9. Forms builder. */
-export function FormBuilder({ form, canEdit }: FormBuilderProps) {
+/** Office 9. Forms builder. A form that was removed can only be read. */
+export function FormBuilder({ form }: { form: FormView }) {
+  const canEdit = !form.archived;
   const router = useRouter();
   const [name, setName] = useState(form.name);
   const [badge, setBadge] = useState(form.badge);
@@ -231,9 +230,7 @@ export function FormBuilder({ form, canEdit }: FormBuilderProps) {
         detail={`Version ${version}. ${
           canEdit
             ? "Saving makes a new version: reports already started keep theirs."
-            : form.archived
-              ? "This form was removed. Reports made with it keep it."
-              : "Only the owner changes forms."
+            : "This form was removed. Reports made with it keep it."
         }`}
       >
         <a

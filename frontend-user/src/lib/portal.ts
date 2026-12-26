@@ -77,7 +77,7 @@ export type PortalRequest = {
 
 export type Overview = {
   today: string;
-  /** Office staff looking on: nothing can be changed. */
+  /** An admin looking on: nothing can be changed. */
   readOnly: boolean;
   customer: { id: string; name: string };
   company: {

@@ -30,7 +30,7 @@ export function ProfitCard({ profit }: { profit: Profit }) {
         <b>Gross profit</b>
         <b>{money(profit.profitCents)}</b>
       </div>
-      <p className="muted">Owner and office only.</p>
+      <p className="muted">Only admins see this.</p>
     </div>
   );
 }

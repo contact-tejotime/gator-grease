@@ -30,23 +30,15 @@ function usedFor(item: PriceItem): string {
     : "Added by hand";
 }
 
-export function PriceSettings({
-  items,
-  canEdit,
-}: {
-  items: PriceItem[];
-  canEdit: boolean;
-}) {
+export function PriceSettings({ items }: { items: PriceItem[] }) {
   const [open, setOpen] = useState<Partial<PriceItem> | null>(null);
   return (
     <div className="card stack">
       <div className="spread">
         <h2>Price list</h2>
-        {canEdit && (
-          <Button variant="secondary" onClick={() => setOpen({})}>
-            Add price
-          </Button>
-        )}
+        <Button variant="secondary" onClick={() => setOpen({})}>
+          Add price
+        </Button>
       </div>
       <p className="muted">
         A new job picks its price by the total size of the traps. Jobs that
@@ -64,7 +56,7 @@ export function PriceSettings({
               <th className="num" scope="col">
                 Price
               </th>
-              {canEdit && <th scope="col">Change</th>}
+              <th scope="col">Change</th>
             </tr>
           </thead>
           <tbody>
@@ -76,16 +68,14 @@ export function PriceSettings({
                 <td className="num" data-label="Price">
                   {money(item.unitPriceCents)}
                 </td>
-                {canEdit && (
-                  <td data-label="Change">
-                    <TextButton
-                      aria-label={`Edit ${item.description}`}
-                      onClick={() => setOpen(item)}
-                    >
-                      Edit
-                    </TextButton>
-                  </td>
-                )}
+                <td data-label="Change">
+                  <TextButton
+                    aria-label={`Edit ${item.description}`}
+                    onClick={() => setOpen(item)}
+                  >
+                    Edit
+                  </TextButton>
+                </td>
               </tr>
             ))}
           </tbody>

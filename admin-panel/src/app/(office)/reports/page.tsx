@@ -28,7 +28,7 @@ import { routes } from "@/lib/routes";
 export const metadata: Metadata = { title: "Reports" };
 
 /**
- * The owner's figures over any days: revenue by customer, gallons and
+ * The company's figures over any days: revenue by customer, gallons and
  * disposal, technicians' jobs and hours, and what is still unpaid. Each one
  * downloads as a CSV file with the same rows.
  */

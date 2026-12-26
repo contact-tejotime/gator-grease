@@ -37,11 +37,9 @@ const TITLES: Record<Open, string> = {
 export function ContractActions({
   contract,
   technicians,
-  isOwner,
 }: {
   contract: Contract;
   technicians: StaffMember[];
-  isOwner: boolean;
 }) {
   const [open, setOpen] = useState<Open | null>(null);
   const ended = contract.status === "ended";
@@ -70,9 +68,7 @@ export function ContractActions({
           {contract.status !== "cancel_requested" && (
             <option value="cancel">Customer asks to cancel</option>
           )}
-          {(isOwner || contract.status === "cancel_requested") && (
-            <option value="end">End the contract</option>
-          )}
+          <option value="end">End the contract</option>
         </select>
       </label>
       {open && (
@@ -277,8 +273,7 @@ function ContractDialog({
           {(errors) => (
             <>
               <p>
-                The contract stays active and the visits go on. The owner
-                decides when it ends.
+                The contract stays active and the visits go on until you end it.
               </p>
               <TextAreaField
                 label="What the customer said"

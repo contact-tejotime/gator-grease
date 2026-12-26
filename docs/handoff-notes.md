@@ -407,7 +407,7 @@ flow can be clicked through. They are marked "moves on" and must save first.
   to Invoices), Reschedule and Cancel booking (move on to the board).
 - The diary records the photos added and the damage noted, and the text
   with the tracking link.
-- Profit is for owner and office only.
+- Profit is for admins only.
 
 ### Office 4a. Job photos
 
@@ -470,8 +470,8 @@ flow can be clicked through. They are marked "moves on" and must save first.
   and from "To schedule" on the board. In this project the only way in is
   Tell the office on Technician 1a, which jumps from the technician's phone
   to the office to show what happens next.
-- Not decided: who may choose (owner only, or office staff too), and what
-  happens when nobody answers before the booked time.
+- Any admin may choose. Not decided: what happens when nobody answers
+  before the booked time.
 
 ### Office 6. Customers list
 
@@ -803,15 +803,15 @@ the 1,600 pixels are design choices, not the client's words.
 
 | Role       | Opens                             | Limits                                                                                 |
 | ---------- | --------------------------------- | -------------------------------------------------------------------------------------- |
-| Owner      | Everything under `/office`        |                                                                                        |
-| Office     | Everything under `/office`        | Which Settings parts office staff may change is not decided                            |
+| Admin      | `/office` and `/tech`             | Everything under `/office`. On `/tech` only their own assigned jobs                    |
 | Technician | `/tech`                           | Only their own assigned jobs. Prices only if the rule in Settings is on. Never profit. |
 | Customer   | `/portal` with a login            | Only their own locations, documents and invoices                                       |
 | Customer   | `/quote/...` and `/pay/...` links | No login. The link must carry a token that cannot be guessed                           |
 | Customer   | `/track/...` link                 | No login. Shows a position only while the technician is on the way                     |
 
-One person can hold two roles (Drashya is office and technician). Enforce
-all of this on the server. Hiding a link is not access control.
+Each member of staff has one role. An admin can also do a technician's work
+(Drashya is an admin who drives Truck 2). Enforce all of this on the server.
+Hiding a link is not access control.
 
 Quote, payment and tracking links use plain ids in this project
 (`/quote/18`). Change them to long random tokens before any real customer

@@ -8,7 +8,7 @@ export const fileRoutes = [
   route({
     method: "get",
     path: "/files/:id",
-    access: access.roles("owner", "office", "technician", "customer"),
+    access: access.roles("admin", "technician", "customer"),
     params: idParams,
     handler: async ({ context, user, params, response }) => {
       const { file, stream } = await openFile(context, user, params.id);

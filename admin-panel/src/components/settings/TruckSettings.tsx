@@ -20,15 +20,13 @@ import type { StaffMember } from "@/lib/staff";
 
 type Open = { kind: "new" } | { kind: "edit"; truck: Truck };
 
-/** The trucks and their tanks. Only the owner changes them. */
+/** The trucks and their tanks. */
 export function TruckSettings({
   trucks,
   technicians,
-  canEdit,
 }: {
   trucks: Truck[];
   technicians: StaffMember[];
-  canEdit: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<Open | null>(null);
@@ -47,11 +45,9 @@ export function TruckSettings({
     <div className="card stack">
       <div className="spread">
         <h2>Trucks</h2>
-        {canEdit && (
-          <Button variant="secondary" onClick={() => setOpen({ kind: "new" })}>
-            Add a truck
-          </Button>
-        )}
+        <Button variant="secondary" onClick={() => setOpen({ kind: "new" })}>
+          Add a truck
+        </Button>
       </div>
       <p className="muted">
         The board warns when a day&apos;s visits do not fit in the tanks. The
@@ -68,7 +64,7 @@ export function TruckSettings({
               <th scope="col">Tanks</th>
               <th scope="col">On board</th>
               <th scope="col">Driver</th>
-              {canEdit && <th scope="col">Change</th>}
+              <th scope="col">Change</th>
             </tr>
           </thead>
           <tbody>
@@ -97,20 +93,18 @@ export function TruckSettings({
                   </div>
                 </td>
                 <td data-label="Driver">{truck.defaultDriver ?? "Not set"}</td>
-                {canEdit && (
-                  <td data-label="Change">
-                    <span className="row">
-                      <TextButton
-                        onClick={() => setOpen({ kind: "edit", truck })}
-                      >
-                        Edit
-                      </TextButton>
-                      <TextButton onClick={() => void archive(truck)}>
-                        Archive
-                      </TextButton>
-                    </span>
-                  </td>
-                )}
+                <td data-label="Change">
+                  <span className="row">
+                    <TextButton
+                      onClick={() => setOpen({ kind: "edit", truck })}
+                    >
+                      Edit
+                    </TextButton>
+                    <TextButton onClick={() => void archive(truck)}>
+                      Archive
+                    </TextButton>
+                  </span>
+                </td>
               </tr>
             ))}
           </tbody>

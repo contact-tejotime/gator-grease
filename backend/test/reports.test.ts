@@ -209,10 +209,10 @@ async function photograph(jobId: string, report: ReportAnswer) {
 
 beforeAll(async () => {
   const company = await test.createCompany("Report Grease");
-  const ownerUser = await test.createUser(company.id, ["owner"], {
+  const ownerUser = await test.createUser(company.id, ["admin"], {
     name: "Mitul",
   });
-  const officeUser = await test.createUser(company.id, ["office"], {
+  const officeUser = await test.createUser(company.id, ["admin"], {
     name: "Office Person",
   });
   luis = await test.createUser(company.id, ["technician"], {
@@ -236,10 +236,10 @@ beforeAll(async () => {
 
   const other = await test.createCompany("Other Grease");
   otherOwner = await test.as(
-    await test.createUser(other.id, ["owner"], { name: "Other Owner" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Owner" }),
   );
   otherOffice = await test.as(
-    await test.createUser(other.id, ["office"], { name: "Other Office" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Office" }),
   );
   otherPhone = await test.as(
     await test.createUser(other.id, ["technician"], { name: "Other Tech" }),
@@ -249,7 +249,7 @@ beforeAll(async () => {
 describe("forms", () => {
   let formId: string;
 
-  it("starts a new form from the design, and only the owner makes one", async () => {
+  it("starts a new form from the design; a technician cannot make one", async () => {
     const made = await owner("post", "/forms", { name: "Cleaning report" });
     expect(made.status).toBe(201);
     const form = made.body as FormAnswer;
@@ -260,8 +260,7 @@ describe("forms", () => {
       key: SYSTEM_KEYS.removalDate,
       system: true,
     });
-    await office("post", "/forms", { name: "Not mine" }).expect(403);
-    // The office reads the forms.
+    await luisPhone("post", "/forms", { name: "Not mine" }).expect(403);
     const list = (await office("get", "/forms")).body as {
       forms: { id: string; questionCount: number }[];
     };
@@ -1025,7 +1024,7 @@ describe("completing the job", () => {
     // with none gets the design's form when its first job starts.
     const company = await test.createCompany("New Grease");
     const boss = await test.as(
-      await test.createUser(company.id, ["owner"], { name: "New Owner" }),
+      await test.createUser(company.id, ["admin"], { name: "New Owner" }),
     );
     const tech = await test.createUser(company.id, ["technician"], {
       name: "New Tech",

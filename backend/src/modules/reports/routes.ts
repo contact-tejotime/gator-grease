@@ -37,8 +37,7 @@ import {
   zipJobPhotos,
 } from "./service.ts";
 
-const office = access.roles("owner", "office");
-const owner = access.roles("owner");
+const admin = access.roles("admin");
 const technician = access.roles("technician");
 
 /** A drawn signature: the PNG of the signature pad. */
@@ -100,13 +99,13 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/forms",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => listForms(context.db, user.companyId),
   }),
   route({
     method: "post",
     path: "/forms",
-    access: owner,
+    access: admin,
     body: formFields.partial({ badge: true, questions: true }),
     status: 201,
     handler: ({ context, user, body }) => addForm(context, user, body),
@@ -114,7 +113,7 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/forms/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readForm(context.db, user.companyId, params.id),
@@ -122,7 +121,7 @@ export const reportRoutes = [
   route({
     method: "put",
     path: "/forms/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     body: formFields,
     handler: ({ context, user, params, body }) =>
@@ -131,7 +130,7 @@ export const reportRoutes = [
   route({
     method: "post",
     path: "/forms/:id/duplicate",
-    access: owner,
+    access: admin,
     params: idParams,
     body: z.strictObject({ name: requiredText("Name the copy.", 120) }),
     status: 201,
@@ -141,7 +140,7 @@ export const reportRoutes = [
   route({
     method: "delete",
     path: "/forms/:id",
-    access: owner,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       removeForm(context, user, params.id),
@@ -149,7 +148,7 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/forms/:id/export",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params, response }) => {
       const form = await exportForm(context.db, user.companyId, params.id);
@@ -268,7 +267,7 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/jobs/:id/report",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readJobReport(context, user.companyId, params.id),
@@ -276,7 +275,7 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/jobs/:id/report/pdf",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params, response }) => {
       const pdf = await officeReportPdf(context, user.companyId, params.id);
@@ -290,7 +289,7 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/jobs/:id/photos",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readJobPhotos(context, user.companyId, params.id),
@@ -298,7 +297,7 @@ export const reportRoutes = [
   route({
     method: "get",
     path: "/jobs/:id/photos.zip",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params, response }) => {
       await requireJob(context.db, user.companyId, params.id);
@@ -314,7 +313,7 @@ export const reportRoutes = [
   route({
     method: "post",
     path: "/jobs/:id/photos",
-    access: office,
+    access: admin,
     params: idParams,
     query: z.object({
       stage: z.enum(photoStage.enumValues, "Choose where the photo goes."),

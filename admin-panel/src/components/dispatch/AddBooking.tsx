@@ -376,7 +376,7 @@ export function AddBooking({
                 defaultValue={job.queueId ?? ""}
                 hint={
                   queues.length === 0
-                    ? "No queues yet. The owner adds them in Settings."
+                    ? "No queues yet. Add them in Settings."
                     : undefined
                 }
               >

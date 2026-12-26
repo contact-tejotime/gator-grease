@@ -241,10 +241,10 @@ beforeAll(async () => {
   const company = await test.createCompany("Invoice Grease");
   companyId = company.id;
   owner = await test.as(
-    await test.createUser(company.id, ["owner"], { name: "Mitul" }),
+    await test.createUser(company.id, ["admin"], { name: "Mitul" }),
   );
   office = await test.as(
-    await test.createUser(company.id, ["office"], { name: "Office Person" }),
+    await test.createUser(company.id, ["admin"], { name: "Office Person" }),
   );
   luis = await test.createUser(company.id, ["technician"], {
     name: "Luis Ramos",
@@ -266,7 +266,7 @@ beforeAll(async () => {
 
   const other = await test.createCompany("Other Invoice Grease");
   otherOffice = await test.as(
-    await test.createUser(other.id, ["office"], { name: "Other Office" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Office" }),
   );
   otherPhone = await test.as(
     await test.createUser(other.id, ["technician"], { name: "Other Tech" }),

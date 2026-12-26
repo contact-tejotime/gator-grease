@@ -5,7 +5,7 @@ Management system for a grease trap cleaning company: office, technicians and cu
 | Folder | What it is | Port |
 | --- | --- | --- |
 | `backend` | REST API: Node.js, Express, PostgreSQL | 4000 |
-| `admin-panel` | Site for the owner and office staff: Next.js | 3000 |
+| `admin-panel` | Site for admins: Next.js | 3000 |
 | `frontend-user` | Site for technicians and customers: Next.js | 3001 |
 | `docs` | Requirements and the design prototype | |
 
@@ -30,8 +30,8 @@ The sample logins all use the `SEED_PASSWORD` from `backend/.env`:
 
 | Email | Role | Site |
 | --- | --- | --- |
-| mitul@example.com | Owner | http://localhost:3000 |
-| drashya@example.com | Office and technician | both |
+| mitul@example.com | Admin | both |
+| drashya@example.com | Admin, drives Truck 2 | both |
 | luis@example.com | Technician | http://localhost:3001 |
 | maria@example.com | Customer | http://localhost:3001 |
 
@@ -70,7 +70,7 @@ Create a PostgreSQL database, then one application per folder. For each applicat
 - The port is 3000 in both.
 - Use https. Logins do not work over plain http in production.
 
-**First owner**
+**First admin**
 
 The database starts empty. In the terminal of the backend container, run:
 
@@ -78,7 +78,7 @@ The database starts empty. In the terminal of the backend container, run:
 node dist/scripts/owner-link.js --email you@example.com --name "Your Name" --company "Gator Grease"
 ```
 
-It prints a link to choose a password. If an owner is ever locked out, run it again with only `--email`.
+It prints a link to choose a password. If an admin is ever locked out, run it again with only `--email`.
 
 **Backups**
 

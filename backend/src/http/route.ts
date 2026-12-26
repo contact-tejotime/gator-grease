@@ -39,7 +39,7 @@ export type CurrentUser = {
   /** The customer whose records a portal login reads. Null for staff. */
   customerId: string | null;
   /**
-   * Office staff looking at a customer's portal: they read what the customer
+   * An admin looking at a customer's portal: they read what the customer
    * sees, and every change is refused.
    */
   readOnly: boolean;

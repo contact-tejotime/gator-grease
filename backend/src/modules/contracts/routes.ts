@@ -29,7 +29,7 @@ import {
   updateContract,
 } from "./service.ts";
 
-const office = access.roles("owner", "office");
+const admin = access.roles("admin");
 
 const percent = z
   .int("Enter whole percent.")
@@ -68,7 +68,7 @@ export const contractRoutes = [
   route({
     method: "get",
     path: "/contracts",
-    access: office,
+    access: admin,
     query: listQuery,
     handler: ({ context, user, query: { customer, ...query } }) =>
       listContracts(context, user.companyId, {
@@ -79,13 +79,13 @@ export const contractRoutes = [
   route({
     method: "get",
     path: "/contracts/due",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => listDueVisits(context, user.companyId),
   }),
   route({
     method: "get",
     path: "/contracts/month-load",
-    access: office,
+    access: admin,
     query: z.object({
       month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Choose a month."),
     }),
@@ -95,7 +95,7 @@ export const contractRoutes = [
   route({
     method: "post",
     path: "/contracts/preview",
-    access: office,
+    access: admin,
     body: z.strictObject({
       startsOn: calendarDate,
       frequency: z.enum(frequency.enumValues, "Choose how often."),
@@ -106,7 +106,7 @@ export const contractRoutes = [
   route({
     method: "post",
     path: "/contracts",
-    access: office,
+    access: admin,
     body: contractFields.partial().required({
       locationId: true,
       frequency: true,
@@ -132,7 +132,7 @@ export const contractRoutes = [
   route({
     method: "get",
     path: "/contracts/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readContract(context, user.companyId, params.id),
@@ -140,7 +140,7 @@ export const contractRoutes = [
   route({
     method: "patch",
     path: "/contracts/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: contractFields
       .omit({ locationId: true, startsOn: true })
@@ -153,7 +153,7 @@ export const contractRoutes = [
   route({
     method: "post",
     path: "/contracts/:id/renew",
-    access: office,
+    access: admin,
     params: idParams,
     body: z
       .strictObject({ increasePercent: percent.nullable().default(null) })
@@ -164,7 +164,7 @@ export const contractRoutes = [
   route({
     method: "post",
     path: "/contracts/:id/cancel-request",
-    access: office,
+    access: admin,
     params: idParams,
     body: z
       .strictObject({ note: optionalText(500).default(null) })
@@ -175,7 +175,7 @@ export const contractRoutes = [
   route({
     method: "post",
     path: "/contracts/:id/end",
-    access: office,
+    access: admin,
     params: idParams,
     body: z
       .strictObject({ reason: optionalText(500).default(null) })
@@ -186,7 +186,7 @@ export const contractRoutes = [
   route({
     method: "put",
     path: "/contracts/:id/agreement",
-    access: office,
+    access: admin,
     params: idParams,
     upload: DOCUMENT,
     handler: ({ context, user, params, file }) =>

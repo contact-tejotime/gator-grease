@@ -18,8 +18,6 @@ import { StaffForm, type StaffSaved } from "./StaffForm";
 
 type StaffSettingsProps = {
   staff: StaffMember[];
-  /** Only the owner changes staff. Office staff see the list. */
-  canEdit: boolean;
   /** The signed-in person: they cannot revoke or delete themselves. */
   ownId: string;
 };
@@ -61,7 +59,7 @@ function inviteOutcome({ member, inviteUrl }: StaffSaved): Outcome {
 }
 
 /** Invite, change, revoke, restore and delete staff. */
-export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
+export function StaffSettings({ staff, ownId }: StaffSettingsProps) {
   const router = useRouter();
   const [open, setOpen] = useState<Open | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -132,9 +130,9 @@ export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
               <thead>
                 <tr>
                   <th scope="col">Name</th>
-                  <th scope="col">Portal</th>
+                  <th scope="col">Role</th>
                   <th scope="col">Status</th>
-                  {canEdit && <th scope="col">Access</th>}
+                  <th scope="col">Access</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,87 +142,81 @@ export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
                   return (
                     <tr key={member.id}>
                       <td>
-                        {canEdit ? (
-                          <TextButton
-                            aria-label={`Edit ${member.name}`}
-                            onClick={() => setOpen({ kind: "edit", member })}
-                          >
-                            {member.name}
-                          </TextButton>
-                        ) : (
-                          member.name
-                        )}
+                        <TextButton
+                          aria-label={`Edit ${member.name}`}
+                          onClick={() => setOpen({ kind: "edit", member })}
+                        >
+                          {member.name}
+                        </TextButton>
                       </td>
-                      <td data-label="Portal">{roleLabel(member.roles)}</td>
+                      <td data-label="Role">{roleLabel(member.roles)}</td>
                       <td data-label="Status">
                         <Pill tone={status.tone}>{status.label}</Pill>
                       </td>
-                      {canEdit && (
-                        <td data-label="Access">
-                          <span className="row">
-                            {member.status === "invited" && (
-                              <TextButton
-                                disabled={busy}
-                                aria-label={`Resend the invite of ${member.name}`}
-                                onClick={() =>
-                                  void act<StaffSaved>(
-                                    member,
-                                    "resend-invite",
-                                    inviteOutcome,
-                                  )
-                                }
-                              >
-                                Resend
-                              </TextButton>
-                            )}
-                            {member.status === "revoked" ? (
-                              <TextButton
-                                disabled={busy}
-                                aria-label={`Restore the access of ${member.name}`}
-                                onClick={() =>
-                                  void act<StaffSaved>(
-                                    member,
-                                    "restore",
-                                    (saved) =>
-                                      saved.inviteUrl
-                                        ? inviteOutcome(saved)
-                                        : {
-                                            tone: "success",
-                                            text: `${member.name} has access again.`,
-                                          },
-                                  )
-                                }
-                              >
-                                Restore
-                              </TextButton>
-                            ) : member.id === ownId ? (
-                              <span className="muted">You</span>
-                            ) : (
-                              <TextButton
-                                disabled={busy}
-                                aria-label={`Revoke the access of ${member.name}`}
-                                onClick={() =>
-                                  setOpen({ kind: "revoke", member })
-                                }
-                              >
-                                Revoke
-                              </TextButton>
-                            )}
-                            {member.id !== ownId && (
-                              <TextButton
-                                danger
-                                disabled={busy}
-                                aria-label={`Delete ${member.name}`}
-                                onClick={() =>
-                                  setOpen({ kind: "delete", member })
-                                }
-                              >
-                                Delete
-                              </TextButton>
-                            )}
-                          </span>
-                        </td>
-                      )}
+                      <td data-label="Access">
+                        <span className="row">
+                          {member.status === "invited" && (
+                            <TextButton
+                              disabled={busy}
+                              aria-label={`Resend the invite of ${member.name}`}
+                              onClick={() =>
+                                void act<StaffSaved>(
+                                  member,
+                                  "resend-invite",
+                                  inviteOutcome,
+                                )
+                              }
+                            >
+                              Resend
+                            </TextButton>
+                          )}
+                          {member.status === "revoked" ? (
+                            <TextButton
+                              disabled={busy}
+                              aria-label={`Restore the access of ${member.name}`}
+                              onClick={() =>
+                                void act<StaffSaved>(
+                                  member,
+                                  "restore",
+                                  (saved) =>
+                                    saved.inviteUrl
+                                      ? inviteOutcome(saved)
+                                      : {
+                                          tone: "success",
+                                          text: `${member.name} has access again.`,
+                                        },
+                                )
+                              }
+                            >
+                              Restore
+                            </TextButton>
+                          ) : member.id === ownId ? (
+                            <span className="muted">You</span>
+                          ) : (
+                            <TextButton
+                              disabled={busy}
+                              aria-label={`Revoke the access of ${member.name}`}
+                              onClick={() =>
+                                setOpen({ kind: "revoke", member })
+                              }
+                            >
+                              Revoke
+                            </TextButton>
+                          )}
+                          {member.id !== ownId && (
+                            <TextButton
+                              danger
+                              disabled={busy}
+                              aria-label={`Delete ${member.name}`}
+                              onClick={() =>
+                                setOpen({ kind: "delete", member })
+                              }
+                            >
+                              Delete
+                            </TextButton>
+                          )}
+                        </span>
+                      </td>
                     </tr>
                   );
                 })}
@@ -237,16 +229,14 @@ export function StaffSettings({ staff, canEdit, ownId }: StaffSettingsProps) {
           </p>
         </div>
 
-        {canEdit && (
-          <div className="card stack split__side" id="invite-staff">
-            <h2>Invite staff</h2>
-            <StaffForm
-              submitLabel="Send invite"
-              onSaved={(saved) => finish(inviteOutcome(saved))}
-            />
-            <p className="muted">Login details go out by email and text.</p>
-          </div>
-        )}
+        <div className="card stack split__side" id="invite-staff">
+          <h2>Invite staff</h2>
+          <StaffForm
+            submitLabel="Send invite"
+            onSaved={(saved) => finish(inviteOutcome(saved))}
+          />
+          <p className="muted">Login details go out by email and text.</p>
+        </div>
       </div>
 
       {open?.kind === "edit" && (

@@ -71,6 +71,13 @@
       "when": 1798266659546,
       "tag": "0009_staff_delete",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798268894122,
+      "tag": "0010_two_staff_roles",
+      "breakpoints": true
     }
   ]
 }

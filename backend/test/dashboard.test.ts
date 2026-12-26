@@ -149,10 +149,10 @@ beforeAll(async () => {
   const company = await test.createCompany("Dashboard Grease");
   companyId = company.id;
   owner = await test.as(
-    await test.createUser(companyId, ["owner"], { name: "Mitul" }),
+    await test.createUser(companyId, ["admin"], { name: "Mitul" }),
   );
   office = await test.as(
-    await test.createUser(companyId, ["office"], { name: "Drashya" }),
+    await test.createUser(companyId, ["admin"], { name: "Drashya" }),
   );
   luis = await test.createUser(companyId, ["technician"], {
     name: "Luis Ramos",
@@ -172,16 +172,16 @@ beforeAll(async () => {
 
   const other = await test.createCompany("Other Dashboard Grease");
   otherOffice = await test.as(
-    await test.createUser(other.id, ["office"], { name: "Other Office" }),
+    await test.createUser(other.id, ["admin"], { name: "Other Office" }),
   );
   ({ cleaningId: otherCleaningId } = await addPrices(
     await test.as(
-      await test.createUser(other.id, ["owner"], { name: "Other Owner" }),
+      await test.createUser(other.id, ["admin"], { name: "Other Owner" }),
     ),
   ));
   const quiet = await test.createCompany("Quiet Grease");
   quietOwner = await test.as(
-    await test.createUser(quiet.id, ["owner"], { name: "Quiet Owner" }),
+    await test.createUser(quiet.id, ["admin"], { name: "Quiet Owner" }),
   );
 });
 

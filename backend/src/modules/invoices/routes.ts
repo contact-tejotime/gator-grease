@@ -37,7 +37,7 @@ import {
   takeTechPayment,
 } from "./tech.ts";
 
-const office = access.roles("owner", "office");
+const admin = access.roles("admin");
 const technician = access.roles("technician");
 
 const INVOICE_VIEWS = [
@@ -70,7 +70,7 @@ export const invoiceRoutes = [
   route({
     method: "get",
     path: "/invoices",
-    access: office,
+    access: admin,
     query: z.object({
       view: z.enum(INVOICE_VIEWS).default("unpaid"),
       customer: z.uuid().nullable().default(null),
@@ -86,13 +86,13 @@ export const invoiceRoutes = [
   route({
     method: "get",
     path: "/invoices/ready",
-    access: office,
+    access: admin,
     handler: ({ context, user }) => readyToInvoice(context, user.companyId),
   }),
   route({
     method: "post",
     path: "/invoices",
-    access: office,
+    access: admin,
     status: 201,
     body: z.strictObject({
       customerId: z.uuid("Choose a customer."),
@@ -106,7 +106,7 @@ export const invoiceRoutes = [
   route({
     method: "get",
     path: "/invoices/:id",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       readInvoice(context, user.companyId, params.id),
@@ -114,7 +114,7 @@ export const invoiceRoutes = [
   route({
     method: "patch",
     path: "/invoices/:id",
-    access: office,
+    access: admin,
     params: idParams,
     body: z
       .strictObject({
@@ -132,7 +132,7 @@ export const invoiceRoutes = [
   route({
     method: "get",
     path: "/invoices/:id/pdf",
-    access: office,
+    access: admin,
     params: idParams,
     handler: async ({ context, user, params, response }) => {
       const pdf = await readInvoicePdf(context, user.companyId, params.id);
@@ -142,7 +142,7 @@ export const invoiceRoutes = [
   route({
     method: "post",
     path: "/invoices/:id/send",
-    access: office,
+    access: admin,
     params: idParams,
     body: sendFields,
     handler: ({ context, user, params, body }) =>
@@ -151,7 +151,7 @@ export const invoiceRoutes = [
   route({
     method: "post",
     path: "/invoices/:id/remind",
-    access: office,
+    access: admin,
     params: idParams,
     body: sendFields,
     handler: ({ context, user, params, body }) =>
@@ -160,7 +160,7 @@ export const invoiceRoutes = [
   route({
     method: "post",
     path: "/invoices/:id/void",
-    access: office,
+    access: admin,
     params: idParams,
     body: z.strictObject({
       reason: requiredText("Say why it is voided.", 500),
@@ -171,7 +171,7 @@ export const invoiceRoutes = [
   route({
     method: "post",
     path: "/invoices/:id/payments",
-    access: office,
+    access: admin,
     params: idParams,
     status: 201,
     body: z.strictObject({
@@ -190,7 +190,7 @@ export const invoiceRoutes = [
   route({
     method: "post",
     path: "/invoices/:id/release-report",
-    access: office,
+    access: admin,
     params: idParams,
     handler: ({ context, user, params }) =>
       releaseReports(context, user, params.id),

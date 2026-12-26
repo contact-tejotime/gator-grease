@@ -34,7 +34,7 @@ async function requestReset(user: TestUser, site = admin): Promise<string> {
 
 beforeAll(async () => {
   companyId = (await test.createCompany("Gator Test")).id;
-  owner = await test.createUser(companyId, ["owner"], { name: "Olive Owner" });
+  owner = await test.createUser(companyId, ["admin"], { name: "Olive Owner" });
   technician = await test.createUser(companyId, ["technician"]);
 });
 
@@ -60,7 +60,7 @@ describe("log in", () => {
       initials: "TP",
       email: owner.email,
       mobile: null,
-      roles: ["owner"],
+      roles: ["admin"],
       company: {
         name: "Gator Test",
         phone: null,
@@ -112,8 +112,21 @@ describe("log in", () => {
     expect(cookieOf(answer)).toBeNull();
   });
 
+  it("lets an admin log in on the other site too, as a technician", async () => {
+    const answer = await test.guest("user")("post", "/auth/login", {
+      email: owner.email,
+      password: PASSWORD,
+    });
+    expect(answer.status).toBe(204);
+    const me = await test.guest("user", cookieOf(answer) ?? "")(
+      "get",
+      "/auth/me",
+    );
+    expect(me.body).toMatchObject({ id: owner.id, roles: ["technician"] });
+  });
+
   it("refuses someone whose access was revoked", async () => {
-    const gone = await test.createUser(companyId, ["office"], {
+    const gone = await test.createUser(companyId, ["admin"], {
       status: "revoked",
     });
     const answer = await admin("post", "/auth/login", {
@@ -125,7 +138,7 @@ describe("log in", () => {
   });
 
   it("refuses someone who has not accepted the invite", async () => {
-    const invited = await test.createUser(companyId, ["office"], {
+    const invited = await test.createUser(companyId, ["admin"], {
       status: "invited",
     });
     const answer = await admin("post", "/auth/login", {
@@ -155,7 +168,7 @@ describe("log in", () => {
   });
 
   it("stops after ten wrong tries, without locking out other people", async () => {
-    const target = await test.createUser(companyId, ["office"]);
+    const target = await test.createUser(companyId, ["admin"]);
     const attempt = (password: string) =>
       admin("post", "/auth/login", { email: target.email, password });
     for (let count = 0; count < 10; count += 1) {
@@ -188,7 +201,7 @@ describe("sessions", () => {
   });
 
   it("does not accept a cookie on the other site", async () => {
-    const both = await test.createUser(companyId, ["office", "technician"]);
+    const both = await test.createUser(companyId, ["admin"]);
     const answer = await admin("post", "/auth/login", {
       email: both.email,
       password: PASSWORD,
@@ -201,7 +214,7 @@ describe("sessions", () => {
     // Its own clock: other tests here must not see their logins run out.
     const other = await createTestApp();
     const person = await other.createUser((await other.createCompany()).id, [
-      "owner",
+      "admin",
     ]);
     const call = await other.as(person);
 
@@ -270,7 +283,7 @@ describe("forgot password", () => {
   });
 
   it("sends a link that sets a new password once and logs in", async () => {
-    const user = await test.createUser(companyId, ["office"], { name: "Ana" });
+    const user = await test.createUser(companyId, ["admin"], { name: "Ana" });
     const oldLogin = await test.as(user);
     const token = await requestReset(user);
 
@@ -300,7 +313,7 @@ describe("forgot password", () => {
   });
 
   it("uses a link once even when it is sent twice at the same moment", async () => {
-    const user = await test.createUser(companyId, ["office"]);
+    const user = await test.createUser(companyId, ["admin"]);
     const token = await requestReset(user);
     const answers = await Promise.all(
       ["first good password", "second good password"].map((password) =>
@@ -311,7 +324,7 @@ describe("forgot password", () => {
   });
 
   it("voids the old link when a new one is asked for", async () => {
-    const user = await test.createUser(companyId, ["office"]);
+    const user = await test.createUser(companyId, ["admin"]);
     const first = await requestReset(user);
     const second = await requestReset(user);
     const check = (token: string) =>
@@ -321,7 +334,7 @@ describe("forgot password", () => {
   });
 
   it("does not let a reset link pass as an invite", async () => {
-    const user = await test.createUser(companyId, ["office"]);
+    const user = await test.createUser(companyId, ["admin"]);
     const token = await requestReset(user);
     await admin("post", "/auth/accept-invite", {
       token,
@@ -340,7 +353,7 @@ describe("forgot password", () => {
   it("stops working after two hours", async () => {
     const other = await createTestApp({ messagesOn: true });
     const user = await other.createUser((await other.createCompany()).id, [
-      "office",
+      "admin",
     ]);
     await other
       .guest("admin")("post", "/auth/forgot-password", { email: user.email })
@@ -356,7 +369,7 @@ describe("forgot password", () => {
   });
 
   it("does nothing for a revoked login", async () => {
-    const user = await test.createUser(companyId, ["office"], {
+    const user = await test.createUser(companyId, ["admin"], {
       status: "revoked",
     });
     await admin("post", "/auth/forgot-password", {
