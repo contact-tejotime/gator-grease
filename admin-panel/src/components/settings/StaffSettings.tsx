@@ -76,7 +76,7 @@ export function StaffSettings({ staff, ownId }: StaffSettingsProps) {
   /** Runs one action on a person and shows the result. */
   async function act<T>(
     member: StaffMember,
-    action: "resend-invite" | "reset-link" | "revoke" | "restore" | "delete",
+    action: "resend-invite" | "revoke" | "restore" | "delete",
     describe: (data: T) => Outcome,
   ) {
     setBusyId(member.id);
@@ -92,18 +92,6 @@ export function StaffSettings({ staff, ownId }: StaffSettingsProps) {
         : { tone: "error", text: result.error.message },
     );
   }
-
-  const makePasswordLink = (member: StaffMember) =>
-    act<{ resetUrl: string; hours: number }>(
-      member,
-      "reset-link",
-      ({ resetUrl, hours }) => ({
-        tone: "link",
-        text: `Send this link to ${member.name}. They choose a new password with it. It works once, for ${hours} hours.`,
-        label: `Password link for ${member.name}`,
-        url: resetUrl,
-      }),
-    );
 
   return (
     <>
@@ -253,18 +241,6 @@ export function StaffSettings({ staff, ownId }: StaffSettingsProps) {
               Cancel
             </Button>
           </StaffForm>
-          {open.member.status === "active" && (
-            <div className="rule-top stack gap-6">
-              <span className="muted">Forgot the password?</span>
-              <Button
-                variant="secondary"
-                disabled={busyId !== null}
-                onClick={() => void makePasswordLink(open.member)}
-              >
-                Make a link to choose a new one
-              </Button>
-            </div>
-          )}
         </Dialog>
       )}
 

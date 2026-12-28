@@ -173,10 +173,7 @@ test("an admin deletes a person, once their visits are moved", async ({
   await phone.context().close();
 });
 
-test("an admin changes a person and makes a password link", async ({
-  page,
-  browser,
-}) => {
+test("an admin changes a person", async ({ page, browser }) => {
   await logInAs(page, "mitul@example.com");
   await page.goto("/settings");
   const email = newEmail();
@@ -186,8 +183,8 @@ test("an admin changes a person and makes a password link", async ({
 
   const desk = await (await browser.newContext()).newPage();
   await desk.goto(link);
-  await desk.getByLabel("New password", { exact: true }).fill(NEW_PASSWORD);
-  await desk.getByLabel("New password again").fill(NEW_PASSWORD);
+  await desk.getByLabel("New password", { exact: true }).fill(PASSWORD);
+  await desk.getByLabel("New password again").fill(PASSWORD);
   await desk.getByRole("button", { name: "Save and log in" }).click();
   // A new login opens on the dashboard.
   await expect(desk.getByRole("heading", { level: 1 })).toHaveText(/, Kim$/);
@@ -224,17 +221,6 @@ test("an admin changes a person and makes a password link", async ({
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(rowOf(page, name)).toContainText("Admin");
 
-  await page.getByRole("button", { name: `Edit ${name}` }).click();
-  await page
-    .getByRole("button", { name: "Make a link to choose a new one" })
-    .click();
-  const reset = await page.getByLabel(`Password link for ${name}`).inputValue();
-  await desk.goto(reset);
-  await expect(desk.getByRole("heading", { name: `Hi ${name}` })).toBeVisible();
-  await desk.getByLabel("New password", { exact: true }).fill(PASSWORD);
-  await desk.getByLabel("New password again").fill(PASSWORD);
-  await desk.getByRole("button", { name: "Save and log in" }).click();
-  await expect(desk).toHaveURL(`${OFFICE_SITE}/`);
   await desk.context().close();
 
   await logInAs(page, email);

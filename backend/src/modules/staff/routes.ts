@@ -8,7 +8,6 @@ import {
 } from "../../http/validation.ts";
 import { STAFF_ROLES } from "../../lib/roles.ts";
 import {
-  createStaffResetLink,
   deleteStaff,
   inviteStaff,
   listStaff,
@@ -77,15 +76,6 @@ export const staffRoutes = [
     params: idParams,
     handler: ({ context, user, params }) =>
       resendInvite(context, user, params.id),
-  }),
-
-  route({
-    method: "post",
-    path: "/staff/:id/reset-link",
-    access: admin,
-    params: idParams,
-    handler: ({ context, user, params }) =>
-      createStaffResetLink(context, user, params.id),
   }),
 
   route({

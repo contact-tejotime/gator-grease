@@ -33,11 +33,7 @@ import {
 import type { CurrentUser } from "../../http/route.ts";
 import { conflict, notFound } from "../../lib/errors.ts";
 import { sortRoles, STAFF_ROLES, type StaffRole } from "../../lib/roles.ts";
-import {
-  ADMIN_RESET_HOURS,
-  createResetLink,
-  sendInvite,
-} from "../auth/password-links.ts";
+import { sendInvite } from "../auth/password-links.ts";
 import { endAllSessions } from "../auth/sessions.ts";
 import { LIVE_STATUSES, OPEN_STATUSES } from "../scheduling/common.ts";
 
@@ -393,28 +389,6 @@ export function resendInvite(
       member: await requireStaff(context, tx, actor.companyId, id),
       inviteUrl,
     };
-  });
-}
-
-/** For someone who forgot the password while email is switched off. */
-export function createStaffResetLink(
-  context: AppContext,
-  actor: CurrentUser,
-  id: string,
-): Promise<{ resetUrl: string; hours: number }> {
-  return context.db.transaction(async (tx) => {
-    const member = await requireStaff(context, tx, actor.companyId, id);
-    if (member.status !== "active") {
-      throw conflict("Only an active login can get a password link.");
-    }
-    const resetUrl = await createResetLink(
-      context,
-      tx,
-      await readUser(tx, id),
-      member.roles,
-      { site: null, hours: ADMIN_RESET_HOURS, send: false },
-    );
-    return { resetUrl, hours: ADMIN_RESET_HOURS };
   });
 }
 

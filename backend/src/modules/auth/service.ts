@@ -14,7 +14,7 @@ import {
 } from "../../lib/crypto.ts";
 import { ApiError, badRequest, unauthorized } from "../../lib/errors.ts";
 import { homeSite, rolesOnSite, type Site } from "../../lib/roles.ts";
-import { createResetLink, RESET_HOURS, sendInvite } from "./password-links.ts";
+import { sendInvite, sendResetLink } from "./password-links.ts";
 import { createSession, endAllSessions, loadRoles } from "./sessions.ts";
 
 const wrongLogin = () =>
@@ -85,11 +85,7 @@ export async function requestPasswordReset(
         .where(eq(companies.id, user.companyId));
       await sendInvite(context, tx, user, roles, company?.name ?? "The office");
     } else {
-      await createResetLink(context, tx, user, roles, {
-        site,
-        hours: RESET_HOURS,
-        send: true,
-      });
+      await sendResetLink(context, tx, user, roles, site);
     }
   });
 }

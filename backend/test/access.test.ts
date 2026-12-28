@@ -96,7 +96,6 @@ describe("route rules", () => {
       "post /staff: admin",
       "patch /staff/:id: admin",
       "post /staff/:id/resend-invite: admin",
-      "post /staff/:id/reset-link: admin",
       "post /staff/:id/revoke: admin",
       "post /staff/:id/restore: admin",
       "delete /staff/:id: admin",

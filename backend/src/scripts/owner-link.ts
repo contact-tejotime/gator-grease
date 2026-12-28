@@ -5,7 +5,7 @@ import { createDatabase } from "../db/client.ts";
 import { companies, userRoles, users } from "../db/schema/index.ts";
 import { emailAddress, personName } from "../http/validation.ts";
 import {
-  ADMIN_RESET_HOURS,
+  OWNER_LINK_HOURS,
   createLink,
 } from "../modules/auth/password-links.ts";
 import { initialsOf } from "../modules/staff/service.ts";
@@ -82,11 +82,11 @@ try {
       user,
       user.status === "invited" ? "invite" : "reset",
       "admin",
-      ADMIN_RESET_HOURS,
+      OWNER_LINK_HOURS,
     );
   });
   console.log(
-    `Open this link within ${ADMIN_RESET_HOURS} hours. It works once:\n${url}`,
+    `Open this link within ${OWNER_LINK_HOURS} hours. It works once:\n${url}`,
   );
 } finally {
   await pool.end();

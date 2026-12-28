@@ -20,9 +20,9 @@ import { endAllSessions, loadRoles } from "./sessions.ts";
 
 const HOUR = 60 * 60 * 1000;
 export const INVITE_DAYS = 7;
-export const RESET_HOURS = 2;
-/** An admin may hand over a reset link in person, so it lasts longer. */
-export const ADMIN_RESET_HOURS = 24;
+const RESET_HOURS = 2;
+/** For the link the owner-link script prints on the server. */
+export const OWNER_LINK_HOURS = 24;
 
 export type Purpose = "invite" | "reset";
 type LinkUser = typeof users.$inferSelect;
@@ -110,17 +110,20 @@ export async function sendInvite(
   return url;
 }
 
-/** Makes a reset link. Sends it by email when the person asked for it. */
-export async function createResetLink(
+/**
+ * Makes a reset link and sends it by email. It goes to the person's own
+ * mailbox and nowhere else: nobody can make one for somebody else.
+ */
+export async function sendResetLink(
   context: AppContext,
   executor: Executor,
   user: LinkUser,
   roles: readonly Role[],
-  options: { site: Site | null; hours: number; send: boolean },
-): Promise<string> {
+  askedOn: Site | null,
+): Promise<void> {
   const site =
-    options.site && rolesOnSite(roles, options.site).length > 0
-      ? options.site
+    askedOn && rolesOnSite(roles, askedOn).length > 0
+      ? askedOn
       : homeSite(roles);
   const url = await createLink(
     context,
@@ -128,25 +131,22 @@ export async function createResetLink(
     user,
     "reset",
     site,
-    options.hours,
+    RESET_HOURS,
   );
-  if (options.send) {
-    const company = await companyName(executor, user.companyId);
-    await context.messenger.send(executor, {
-      companyId: user.companyId,
-      userId: user.id,
+  const company = await companyName(executor, user.companyId);
+  await context.messenger.send(executor, {
+    companyId: user.companyId,
+    userId: user.id,
+    company,
+    channel: "email",
+    to: user.email,
+    content: passwordReset({
       company,
-      channel: "email",
-      to: user.email,
-      content: passwordReset({
-        company,
-        name: user.name,
-        url,
-        hours: options.hours,
-      }),
-    });
-  }
-  return url;
+      name: user.name,
+      url,
+      hours: RESET_HOURS,
+    }),
+  });
 }
 
 const expiredLink = () =>

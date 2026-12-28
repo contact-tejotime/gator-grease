@@ -490,30 +490,6 @@ describe("delete", () => {
   });
 });
 
-describe("password link from an admin", () => {
-  it("lets an active person choose a new password", async () => {
-    const user = await test.createUser(companyId, ["technician"]);
-    const answer = await call("post", `/staff/${user.id}/reset-link`);
-    const { resetUrl, hours } = answer.body as {
-      resetUrl: string;
-      hours: number;
-    };
-    expect(hours).toBe(24);
-    expect(resetUrl).toContain("http://users.test/reset-password/");
-    await test
-      .guest("user")("post", "/auth/reset-password", {
-        token: tokenOf(resetUrl),
-        password: "chosen with the admin",
-      })
-      .expect(200);
-  });
-
-  it("is not made for someone who is still invited", async () => {
-    const { member } = await invite();
-    await call("post", `/staff/${member.id}/reset-link`).expect(409);
-  });
-});
-
 describe("other companies", () => {
   it("are out of reach on every staff route", async () => {
     const other = await test.createCompany("Other");
@@ -522,7 +498,7 @@ describe("other companies", () => {
     });
     const base = `/staff/${stranger.id}`;
     await call("patch", base, { name: "Changed" }).expect(404);
-    for (const action of ["resend-invite", "reset-link", "revoke", "restore"]) {
+    for (const action of ["resend-invite", "revoke", "restore"]) {
       await call("post", `${base}/${action}`).expect(404);
     }
     await call("delete", base).expect(404);
