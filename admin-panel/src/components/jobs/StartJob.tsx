@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { TrapFields } from "@/components/customers/TrapFields";
 import {
   ApiForm,
@@ -13,18 +14,26 @@ import {
   TextAreaField,
   TextField,
 } from "@/components/ui";
-import { addressLine, trapsLabel, type CustomerRecord } from "@/lib/customers";
+import {
+  addressLine,
+  trapsLabel,
+  type CustomerChoice,
+  type CustomerRecord,
+} from "@/lib/customers";
 import type { JobRecord } from "@/lib/jobs";
 import { routes } from "@/lib/routes";
-import { load, send } from "@/lib/send";
+import { send } from "@/lib/send";
 
 type Choice = { id: string; title: string; detail: string };
-type Found = {
-  results: { kind: string; id: string; title: string; detail: string }[];
-};
 
 /** Finds the location of the job, or adds a new customer on the spot. */
-export function StartJob({ customer }: { customer: CustomerRecord | null }) {
+export function StartJob({
+  customer,
+  choices,
+}: {
+  customer: CustomerRecord | null;
+  choices: CustomerChoice[];
+}) {
   const router = useRouter();
   const [mode, setMode] = useState<"find" | "new">("find");
   const [busy, setBusy] = useState(false);
@@ -76,7 +85,11 @@ export function StartJob({ customer }: { customer: CustomerRecord | null }) {
           onChoose={(id) => void start(id)}
         />
       ) : mode === "find" ? (
-        <FindLocation busy={busy} onChoose={(id) => void start(id)} />
+        <FindLocation
+          customers={choices}
+          busy={busy}
+          onChoose={(id) => void start(id)}
+        />
       ) : (
         <NewCustomer onSaved={(id) => void start(id)} busy={busy} />
       )}
@@ -114,39 +127,38 @@ function Choices({
   );
 }
 
+/** Every customer to choose from; typing makes the list shorter. */
 function FindLocation({
+  customers,
   busy,
   onChoose,
 }: {
+  customers: CustomerChoice[];
   busy: boolean;
   onChoose: (id: string) => void;
 }) {
   const [text, setText] = useState("");
-  const [found, setFound] = useState<{ q: string; items: Choice[] } | null>(
-    null,
-  );
   const q = text.trim();
-
-  useEffect(() => {
-    if (q.length < 2) return;
-    let stale = false;
-    const timer = setTimeout(() => {
-      void load<Found>(`/search?q=${encodeURIComponent(q)}`).then((answer) => {
-        // An answer to an older text must not replace a newer one.
-        if (stale) return;
-        setFound({
-          q,
-          items: (answer?.results ?? []).filter(
-            (item) => item.kind === "location",
-          ),
-        });
-      });
-    }, 250);
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [q]);
+  const found = customers.flatMap((customer) => {
+    if (matches(q, [customer.name])) return [customer];
+    const locations = customer.locations.filter((place) =>
+      matches(
+        q,
+        [
+          customer.name,
+          place.name,
+          place.address,
+          place.city,
+          place.state,
+          place.zip,
+          place.county,
+          place.contactName,
+        ],
+        place.contactPhone,
+      ),
+    );
+    return locations.length > 0 ? [{ ...customer, locations }] : [];
+  });
 
   return (
     <>
@@ -158,16 +170,61 @@ function FindLocation({
         autoComplete="off"
         onChange={(event) => setText(event.target.value)}
       />
-      {q.length >= 2 && found && (
-        <Choices
-          items={found.items}
-          empty={`No location found for "${found.q}". Try another word, or choose New customer.`}
-          busy={busy}
-          onChoose={onChoose}
-        />
+      {found.length === 0 && (
+        <p className="muted">
+          {customers.length === 0
+            ? "No customers yet. Choose New customer to add the first one."
+            : `No customer or location found for "${q}". Try another word, or choose New customer.`}
+        </p>
       )}
+      <div className="stack gap-8">
+        {found.map((customer) =>
+          customer.locations.length === 0 ? (
+            <Link
+              key={customer.id}
+              className="pick"
+              href={routes.newLocation(customer.id, "job")}
+            >
+              <b>{customer.name}</b>
+              <span className="subline">No location yet. Add one first.</span>
+            </Link>
+          ) : (
+            customer.locations.map((place) => (
+              <button
+                key={place.id}
+                type="button"
+                className="pick"
+                disabled={busy}
+                onClick={() => onChoose(place.id)}
+              >
+                <b>{customer.name}</b>
+                <span className="subline">
+                  {place.name !== customer.name && `${place.name}. `}
+                  {addressLine(place)}
+                </span>
+              </button>
+            ))
+          ),
+        )}
+      </div>
     </>
   );
+}
+
+/** Every typed word is in one of the texts, or the digits are in the phone. */
+function matches(
+  q: string,
+  texts: (string | null)[],
+  phone: string | null = null,
+): boolean {
+  const all = texts.join(" ").toLowerCase();
+  const words = q
+    .toLowerCase()
+    .split(/[\s,;]+/)
+    .map((word) => word.replace(/^[.()"']+|[.()"':]+$/g, ""));
+  if (words.every((word) => all.includes(word))) return true;
+  const digits = q.replace(/\D/g, "");
+  return digits.length >= 4 && (phone?.includes(digits) ?? false);
 }
 
 function NewCustomer({

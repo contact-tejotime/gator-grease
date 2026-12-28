@@ -2,7 +2,7 @@ import dns from "node:dns";
 import net from "node:net";
 import tls from "node:tls";
 import { isBlockedIp } from "../lib/safe-fetch.ts";
-import { imapClient, type ResolveAll } from "./smtp.ts";
+import { closeImap, imapClient, type ResolveAll } from "./smtp.ts";
 
 /**
  * "Diagnose" for an SMTP mailbox (docs/mailcrm.md §Diagnose): a staged probe that says exactly where
@@ -747,7 +747,7 @@ async function probeOnce(a: ProbeArgs): Promise<DiagnosticReport> {
         );
       }
     } finally {
-      await client.logout().catch(() => undefined);
+      await closeImap(client);
     }
   } else {
     stages.imap.ok = true;

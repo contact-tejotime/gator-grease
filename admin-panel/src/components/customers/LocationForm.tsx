@@ -75,7 +75,9 @@ export function LocationForm({
           ? "Save"
           : then === "contract"
             ? "Save and set up the contract"
-            : "Save location"
+            : then === "job"
+              ? "Save and go on to the job"
+              : "Save location"
       }
       actions={
         location ? (
@@ -92,6 +94,8 @@ export function LocationForm({
         if (location) onDone?.();
         else if (then === "contract") {
           router.push(routes.newContractFor(saved.id));
+        } else if (then === "job") {
+          router.push(routes.newJobFor(saved.customerId));
         } else router.push(routes.customer(saved.customerId));
         router.refresh();
       }}

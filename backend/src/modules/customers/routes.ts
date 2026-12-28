@@ -19,7 +19,12 @@ import {
   updateAuthority,
 } from "./authorities.ts";
 import { importCustomers } from "./import.ts";
-import { CUSTOMER_SORTS, CUSTOMER_VIEWS, listCustomers } from "./list.ts";
+import {
+  CUSTOMER_SORTS,
+  CUSTOMER_VIEWS,
+  listCustomerChoices,
+  listCustomers,
+} from "./list.ts";
 import {
   invitePortalUser,
   listPortalUsers,
@@ -154,6 +159,14 @@ export const customerRoutes = [
       dryRun: z.boolean(),
     }),
     handler: ({ context, user, body }) => importCustomers(context, user, body),
+  }),
+  // Before "/customers/:id", which would take "choices" for an id.
+  route({
+    method: "get",
+    path: "/customers/choices",
+    access: admin,
+    handler: ({ context, user }) =>
+      listCustomerChoices(context, user.companyId),
   }),
   route({
     method: "get",

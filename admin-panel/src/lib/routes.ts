@@ -1,9 +1,9 @@
 /** What a new customer is added for: the page they go back to. */
-export type AddedFor = "contract";
+export type AddedFor = "contract" | "job";
 
 /** Reads the mark from the address; anything else means nothing. */
 export const addedFor = (value: string | undefined): AddedFor | undefined =>
-  value === "contract" ? value : undefined;
+  value === "contract" || value === "job" ? value : undefined;
 
 /**
  * Every address in the office site, in one place. Each module adds its own.

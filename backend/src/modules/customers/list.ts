@@ -18,6 +18,46 @@ export const CUSTOMER_SORTS = ["name", "newest", "next_service"] as const;
 export type CustomerSort = (typeof CUSTOMER_SORTS)[number];
 const PAGE_SIZE = 25;
 
+/** Every open customer with its open locations, to choose from for a job. */
+export async function listCustomerChoices(
+  { db }: AppContext,
+  companyId: string,
+) {
+  const [people, places] = await Promise.all([
+    db
+      .select({ id: customers.id, name: customers.name })
+      .from(customers)
+      .where(
+        and(eq(customers.companyId, companyId), isNull(customers.archivedAt)),
+      )
+      .orderBy(asc(customers.name)),
+    db
+      .select({
+        id: locations.id,
+        customerId: locations.customerId,
+        name: locations.name,
+        address: locations.address,
+        city: locations.city,
+        state: locations.state,
+        zip: locations.zip,
+        county: locations.county,
+        contactName: locations.contactName,
+        contactPhone: locations.contactPhone,
+      })
+      .from(locations)
+      .where(
+        and(eq(locations.companyId, companyId), isNull(locations.archivedAt)),
+      )
+      .orderBy(asc(locations.name)),
+  ]);
+  return {
+    customers: people.map((customer) => ({
+      ...customer,
+      locations: places.filter((place) => place.customerId === customer.id),
+    })),
+  };
+}
+
 /**
  * The customers list with its tab counts. A company has hundreds of
  * customers, not millions, so the rows are read once and worked out here.

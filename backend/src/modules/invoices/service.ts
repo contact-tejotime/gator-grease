@@ -909,6 +909,8 @@ export type PaymentInput = {
   note: string | null;
   /** The day the money came in. Empty means now. */
   paidOn?: DateString | null;
+  /** Who handled an online payment. */
+  provider?: string;
 };
 
 /**
@@ -961,6 +963,7 @@ export async function takePayment(
     channel: input.channel,
     reference: payment.reference,
     note: payment.note,
+    provider: payment.provider,
     takenBy: authorId(author),
     paidAt,
     createdAt: context.now(),
@@ -1003,6 +1006,37 @@ export async function recordPayment(
     });
   });
   return readInvoice(context, user.companyId, id);
+}
+
+/**
+ * The demo "Pay" on the customer's link: records the whole balance as paid by
+ * card. Nothing is charged. A second tap on Pay is not an error.
+ */
+export async function payDemo(
+  context: AppContext,
+  company: Company,
+  invoiceId: string,
+): Promise<void> {
+  await context.db.transaction(async (tx) => {
+    const invoice = await lockInvoice(tx, company.id, invoiceId);
+    const paid =
+      (await paidOf(tx, [invoice.id])).get(invoice.id)?.paidCents ?? 0;
+    const balance = invoice.totalCents - paid;
+    if (invoice.status === "sent" && balance <= 0) return;
+    await takePayment(context, tx, {
+      company,
+      invoice,
+      author: { name: "Customer, online" },
+      channel: "office",
+      payment: {
+        amountCents: balance,
+        method: "card",
+        reference: "Demo payment",
+        note: null,
+        provider: "demo",
+      },
+    });
+  });
 }
 
 type Released = { released: number; sent: Delivery[] };

@@ -176,6 +176,31 @@ describe("customers", () => {
   });
 });
 
+describe("customers to choose from for a job", () => {
+  it("lists open customers with their open locations, also without any", async () => {
+    const customer = await addCustomer("Choice Kitchens");
+    const open = await addLocation(customer.id, { name: "Choice Grill" });
+    const closed = await addLocation(customer.id, { name: "Choice Closed" });
+    await office("patch", `/locations/${closed.id}`, { archived: true });
+    await addCustomer("Choice Without Location");
+    const gone = await addCustomer("Choice Gone");
+    await office("patch", `/customers/${gone.id}`, { archived: true });
+
+    const choices = async (call: Call) => {
+      const answer = await call("get", "/customers/choices");
+      expect(answer.status).toBe(200);
+      return (
+        answer.body as { customers: { name: string; locations: Row[] }[] }
+      ).customers.filter((item) => item.name.startsWith("Choice "));
+    };
+    expect(await choices(office)).toMatchObject([
+      { name: "Choice Kitchens", locations: [{ id: open.id }] },
+      { name: "Choice Without Location", locations: [] },
+    ]);
+    expect(await choices(stranger)).toEqual([]);
+  });
+});
+
 describe("locations and traps", () => {
   it("saves a location with its traps, and changes both", async () => {
     const customer = await addCustomer("Trap House");

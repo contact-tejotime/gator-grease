@@ -79,6 +79,8 @@ export type PublicInvoice = {
   payments: { paidOn: string; method: PaymentMethod; amountCents: number }[];
   paymentInstructions: string | null;
   reportHeld: boolean;
+  /** The demo pay form is on: Pay marks the invoice paid, nothing is charged. */
+  demoPayments: boolean;
 };
 
 export const invoicePath = (token: string) => `/public/invoices/${token}`;

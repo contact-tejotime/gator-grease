@@ -24,7 +24,6 @@ const schema = z
     ADMIN_URL: z.string().url(),
     UPLOAD_DIR: z.string().trim().min(1),
     // The project's own email login (src/config.ts), which MailCRM sends through too.
-    NODE_ENV: z.string().default("development"),
     SMTP_HOST: z.string().trim().default(""),
     SMTP_PORT: blankAsUnset(
       z.coerce.number().int().min(1).max(65535).default(587),
@@ -75,7 +74,6 @@ if (!parsed.success) {
   );
 }
 const {
-  NODE_ENV,
   SMTP_HOST,
   SMTP_PORT,
   SMTP_USER,
@@ -116,13 +114,6 @@ export const env = {
   MAILCRM_SMTP_HOST: smtp.host,
   MAILCRM_SMTP_PORT: smtp.port,
   MAILCRM_IMAP_HOST: settings.MAILCRM_IMAP_HOST ?? imapHostFor(smtp.host),
-  /**
-   * With the project's login only the server (NODE_ENV=production) writes to leads. Anywhere else
-   * every email goes to this address or, when it is blank, to the mailbox itself.
-   */
-  MAILCRM_TEST_TO:
-    settings.MAILCRM_TEST_TO ||
-    (projectMailbox && NODE_ENV !== "production" ? projectMailbox.email : ""),
 };
 /** The origins a browser may call the MCP endpoint from. */
 export const corsOrigins = [env.ADMIN_URL, env.USER_URL].map(

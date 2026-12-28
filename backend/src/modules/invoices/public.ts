@@ -14,6 +14,7 @@ import {
   documentOf,
   jobsOfInvoice,
   linesOfInvoice,
+  payDemo,
   type Invoice,
 } from "./service.ts";
 import { paidOf, summarize } from "./summary.ts";
@@ -108,7 +109,20 @@ export async function readPublicInvoice(context: AppContext, token: string) {
     })),
     paymentInstructions: open ? company.paymentInstructions : null,
     reportHeld: company.holdReportUntilPaid,
+    demoPayments: open && context.config.demoPayments,
   };
+}
+
+/** "Pay" on the link. Only while demo payments are switched on. */
+export async function payPublicInvoice(
+  context: AppContext,
+  token: string,
+): Promise<void> {
+  if (!context.config.demoPayments) {
+    throw notFound("Online payment is not available.");
+  }
+  const { company, invoice } = await openInvoice(context, token);
+  await payDemo(context, company, invoice.id);
 }
 
 export async function readPublicInvoicePdf(

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { StartJob } from "@/components/jobs/StartJob";
 import { PageHead, PageSkeleton } from "@/components/ui";
 import { apiGet } from "@/lib/api";
-import type { CustomerRecord } from "@/lib/customers";
+import type { CustomerChoice, CustomerRecord } from "@/lib/customers";
 import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
 
@@ -25,6 +25,10 @@ async function NewJob({ searchParams }: PageProps<"/jobs/new">) {
         `/customers/${encodeURIComponent(customerId)}`,
       )
     : null;
+  const choices = record
+    ? []
+    : (await apiGet<{ customers: CustomerChoice[] }>("/customers/choices"))
+        .customers;
   return (
     <>
       <PageHead
@@ -32,7 +36,7 @@ async function NewJob({ searchParams }: PageProps<"/jobs/new">) {
         trail={[{ label: "Jobs", href: routes.jobs }]}
         detail="First the customer and the location. The rest fills itself in."
       />
-      <StartJob customer={record} />
+      <StartJob customer={record} choices={choices} />
     </>
   );
 }

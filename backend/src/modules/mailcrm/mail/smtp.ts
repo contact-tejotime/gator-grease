@@ -410,7 +410,7 @@ export function imapClient(
   address: string | null,
   timeoutMs: number,
 ): ImapFlow {
-  return new ImapFlow({
+  const client = new ImapFlow({
     host: address ?? creds.host,
     port: creds.port,
     secure: creds.ssl,
@@ -426,9 +426,23 @@ export function imapClient(
     socketTimeout: timeoutMs * 4,
     disableAutoIdle: true,
   });
+  // A connection that breaks off or goes quiet is also an "error" event, and one that nobody listens
+  // to ends the whole backend. The command that was waiting fails by itself.
+  client.on("error", () => undefined);
+  return client;
 }
 
-/** Login + read-only INBOX select. Not configured = ok, skipped (send-only mailbox). */
+/** Logs out and hangs up. Nothing depends on the answer, so a server that owes one gets 2 seconds. */
+export async function closeImap(client: ImapFlow): Promise<void> {
+  const hangUp = setTimeout(() => client.close(), 2_000);
+  await client.logout().catch(() => undefined);
+  clearTimeout(hangUp);
+}
+
+/**
+ * Login + read-only INBOX select, in 30 seconds altogether: someone is waiting for the result.
+ * Not configured = ok, skipped (send-only mailbox).
+ */
 export async function testImapConnection(
   creds: ImapCredentials | null,
   policy: SmtpPolicy,
@@ -437,13 +451,16 @@ export async function testImapConnection(
   if (!creds || !creds.host.trim())
     return { ok: true, error: "", detail: "IMAP not configured — skipped" };
   let client: ImapFlow | null = null;
+  let giveUp: NodeJS.Timeout | undefined;
+  let tooSlow = false;
   try {
     const address = await assertHostAllowed(creds.host, policy, resolve);
-    client = imapClient(
-      creds,
-      address,
-      seconds(policy, TEST_TIMEOUT_DEFAULT_S),
-    );
+    const timeoutMs = seconds(policy, TEST_TIMEOUT_DEFAULT_S);
+    client = imapClient(creds, address, timeoutMs);
+    giveUp = setTimeout(() => {
+      tooSlow = true;
+      client?.close();
+    }, timeoutMs * 2);
     await client.connect();
     const lock = await client.getMailboxLock("INBOX", { readOnly: true });
     lock.release();
@@ -455,6 +472,12 @@ export async function testImapConnection(
   } catch (err) {
     if (err instanceof SmtpConfigError)
       return { ok: false, error: err.message, detail: "" };
+    if (tooSlow)
+      return {
+        ok: false,
+        error: "IMAP connection failed: timed out",
+        detail: "",
+      };
     const e = err as {
       authenticationFailed?: boolean;
       message?: string;
@@ -466,6 +489,7 @@ export async function testImapConnection(
       detail: "",
     };
   } finally {
-    await client?.logout().catch(() => undefined);
+    clearTimeout(giveUp);
+    if (client) await closeImap(client);
   }
 }

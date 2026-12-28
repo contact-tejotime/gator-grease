@@ -1,9 +1,12 @@
 import net from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  imapClient,
   sanitizeConnectionError,
   smtpSend,
+  testImapConnection,
 } from "../../src/modules/mailcrm/mail/smtp.ts";
+import { standInInbox } from "./stand-in-inbox.ts";
 
 /**
  * MailCRM through the project's own Gmail login (docs/mailcrm.md §4). First which mailbox and servers
@@ -123,17 +126,14 @@ describe("the project's own email login", () => {
     expect(servers.imapHost).toBe("");
   });
 
-  it("writes to leads from the server only; anywhere else every email goes to the mailbox itself", async () => {
+  it("writes to leads unless MAILCRM_TEST_TO is set, whatever NODE_ENV says", async () => {
     const testTo = async (changes: Record<string, string | undefined>) =>
       (await settings(changes)).testTo;
-    expect(await testTo({})).toBe("");
-    for (const NODE_ENV of ["development", "test", undefined])
-      expect(await testTo({ NODE_ENV })).toBe("office@example.com");
     const MAILCRM_TEST_TO = "me@example.com";
-    expect(await testTo({ MAILCRM_TEST_TO })).toBe(MAILCRM_TEST_TO);
-    expect(await testTo({ NODE_ENV: "development", MAILCRM_TEST_TO })).toBe(
-      MAILCRM_TEST_TO,
-    );
+    for (const NODE_ENV of ["production", "development", "test", undefined]) {
+      expect(await testTo({ NODE_ENV })).toBe("");
+      expect(await testTo({ NODE_ENV, MAILCRM_TEST_TO })).toBe(MAILCRM_TEST_TO);
+    }
   });
 });
 
@@ -309,5 +309,39 @@ describe("Gmail's answers", () => {
     ],
   ])("%s still counts as before", async (...[, step, answer, kind]) => {
     await expect(sendTo(step, answer)).rejects.toMatchObject({ kind });
+  });
+});
+
+/** On 2026-12-28 Gmail once took 3.5 minutes for a login that is usually done in 4 seconds. */
+describe("Gmail's inbox", () => {
+  const check = async (
+    how: { quietAt?: string; slowMs?: number },
+    timeoutSeconds = 0,
+  ) =>
+    testImapConnection(await standInInbox(how), {
+      allowPrivateHosts: true,
+      allowPlain: true,
+      timeoutSeconds,
+    });
+
+  it("passes the test once it is open, with or without an answer to the goodbye", async () => {
+    expect(await check({ quietAt: "LOGOUT" })).toMatchObject({ ok: true });
+  });
+
+  it("fails the test in good time when it answers too slowly", async () => {
+    const { ok, error } = await check({ slowMs: 150 }, 0.2);
+    expect(ok).toBe(false);
+    expect(sanitizeConnectionError(error)).toBe("Connection timed out");
+  });
+
+  it("ends one check when it goes quiet, not the whole backend", async () => {
+    const client = imapClient(
+      await standInInbox({ quietAt: "NOOP" }),
+      null,
+      50,
+    );
+    await client.connect();
+    await client.noop().catch(() => undefined);
+    expect(client.usable).toBe(false);
   });
 });

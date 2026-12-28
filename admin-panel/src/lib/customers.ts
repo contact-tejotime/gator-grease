@@ -57,6 +57,22 @@ export type CustomerRecord = {
   contracts: ContractSummary[];
 };
 
+/** A customer to choose for a job, with the places the job can be at. */
+export type CustomerChoice = Pick<Customer, "id" | "name"> & {
+  locations: Pick<
+    Location,
+    | "id"
+    | "name"
+    | "address"
+    | "city"
+    | "state"
+    | "zip"
+    | "county"
+    | "contactName"
+    | "contactPhone"
+  >[];
+};
+
 export type PortalUser = {
   id: string;
   name: string;

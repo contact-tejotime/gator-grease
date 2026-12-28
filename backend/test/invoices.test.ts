@@ -445,6 +445,16 @@ describe("the invoice follows the visit", () => {
     }
   });
 
+  it("has no online payment unless demo payments are on", async () => {
+    const view = (await visitor("get", `/public/invoices/${token}`)).body as {
+      demoPayments: boolean;
+    };
+    expect(view.demoPayments).toBe(false);
+    const answer = await visitor("post", `/public/invoices/${token}/pay`);
+    expect(answer.status).toBe(404);
+    expect((await invoiceOf(invoiceId)).invoice.paidCents).toBe(0);
+  });
+
   it("checks a payment before it is recorded", async () => {
     const pay = (body: object) =>
       office("post", `/invoices/${invoiceId}/payments`, {
@@ -1098,5 +1108,42 @@ describe("who may see an invoice", () => {
     expect(answer.status).toBe(404);
     expect(errorOf(answer).code).toBe("link_expired");
     await finish(job.id);
+  });
+});
+
+describe("the demo payment on the link", () => {
+  it("marks the invoice paid once and releases the report", async () => {
+    const { job } = await startedJob();
+    await finish(job.id);
+    const invoiceId = await invoiceIdOf(job.id);
+    const url = await createRecordLink(test.context, test.db, {
+      companyId,
+      purpose: "invoice",
+      recordId: invoiceId,
+    });
+    const path = `/public/invoices/${url.split("/").at(-1) ?? ""}`;
+    test.context.config.demoPayments = true;
+    try {
+      expect((await visitor("get", path)).body).toMatchObject({
+        state: "due",
+        demoPayments: true,
+      });
+      // Two taps at the same time are one payment.
+      const taps = await Promise.all([
+        visitor("post", `${path}/pay`),
+        visitor("post", `${path}/pay`),
+      ]);
+      expect(taps.map((answer) => answer.status)).toEqual([204, 204]);
+    } finally {
+      test.context.config.demoPayments = false;
+    }
+    const { invoice, payments } = await invoiceOf(invoiceId);
+    expect(invoice).toMatchObject({ state: "paid", balanceCents: 0 });
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({
+      method: "card",
+      amountCents: invoice.totalCents,
+    });
+    expect((await jobOf(job.id)).report?.status).toBe("sent");
   });
 });

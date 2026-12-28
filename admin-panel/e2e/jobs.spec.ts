@@ -108,6 +108,41 @@ test("a draft for a new customer saves itself and becomes a quote", async ({
   await expect(title(page)).toContainText("Work order");
 });
 
+test("a new job lists every customer, and one without a location gets it first", async ({
+  page,
+}) => {
+  const name = unique("Listed Hotel");
+  await page.goto("/customers/new");
+  await box(page, "Customer name").fill(name);
+  await button(page, "Save customer").click();
+  await expect(
+    page.getByRole("heading", { name: "New location" }),
+  ).toBeVisible();
+
+  await page.goto("/jobs/new");
+  // Nothing is typed, and the customers are there already.
+  await expect(page.getByRole("button", { name: /Tiki Hut/ })).toBeVisible();
+  const hotel = page.getByRole("link", { name: new RegExp(name) });
+  await expect(hotel).toBeVisible();
+  await expectGoodLayout(page, "job-new-list");
+
+  const find = page.getByRole("searchbox", { name: "Find the location" });
+  await find.fill("no such place");
+  await expect(page.getByText(/^No customer or location found/)).toBeVisible();
+  await find.fill(name);
+  await expect(page.getByRole("button", { name: /Tiki Hut/ })).toBeHidden();
+  await hotel.click();
+
+  await box(page, "Location name").fill("Main kitchen");
+  await box(page, "Street and number").fill("12 Egret Ln");
+  await box(page, "City").fill("Naples");
+  await box(page, "County").fill("Collier");
+  await box(page, "Size in gallons").fill("100");
+  await button(page, "Save and go on to the job").click();
+  await page.getByRole("button", { name: /Main kitchen/ }).click();
+  await expect(title(page)).toContainText("Draft");
+});
+
 test("the job card: price, note, document, message and cancel", async ({
   page,
 }) => {

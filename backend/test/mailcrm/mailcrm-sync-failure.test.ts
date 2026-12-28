@@ -8,6 +8,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { standInInbox } from "./stand-in-inbox.ts";
 
 // vi.mock is hoisted above the imports: the sync job runs against this stand-in pool, and the event
 // it fires is caught here instead of reaching the notification and webhook listeners.
@@ -24,6 +25,14 @@ vi.mock("../../src/modules/mailcrm/events.ts", async (importOriginal) => ({
   >()),
   emitMailcrmEvent: vi.fn(),
 }));
+// The real one, except where a test puts an inbox of its own in its place.
+vi.mock("../../src/modules/mailcrm/mail/smtp.ts", async (importOriginal) => {
+  const real =
+    await importOriginal<
+      typeof import("../../src/modules/mailcrm/mail/smtp.ts")
+    >();
+  return { ...real, imapClient: vi.fn(real.imapClient) };
+});
 
 /**
  * When a reply-sync failure tells the owner (docs/mailcrm.md §5B.1). On 2026-12-13 an IMAP
@@ -250,6 +259,22 @@ describe("a real sync against a server that drops the connection", () => {
     expect(r.error).toBeTruthy();
     expect(recordedError()).toMatch(/^imap_sync_failed: /);
     expect(events.emitMailcrmEvent).not.toHaveBeenCalled();
+  });
+
+  it("records a failed run, not one without new mail, when the connection drops during the search", async () => {
+    const { imapClient } =
+      await import("../../src/modules/mailcrm/mail/smtp.ts");
+    const inbox = await standInInbox({ hangUpAt: "UID" });
+    const real = vi.mocked(imapClient).getMockImplementation()!;
+    vi.mocked(imapClient).mockImplementationOnce((_, address, timeoutMs) =>
+      real(inbox, address, timeoutMs),
+    );
+    state = synced(5);
+    const r = await sync.syncMailbox(MAILBOX, { reason: "test" });
+    expect(r.error).toBe(
+      "The mail server did not answer the search for new mail",
+    );
+    expect(recordedError()).toMatch(/^imap_sync_failed: /);
   });
 
   it("tells the owner once nothing has synced for 30 minutes, with how long and the error", async () => {

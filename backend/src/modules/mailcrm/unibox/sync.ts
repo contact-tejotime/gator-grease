@@ -1,8 +1,8 @@
-import type { ImapFlow } from "imapflow";
+import type { ImapFlow, SearchObject } from "imapflow";
 import { simpleParser, type AddressObject } from "mailparser";
 import { logger } from "../platform/logger.ts";
 import { exec, many, one } from "../platform/db.ts";
-import { imapClient } from "../mail/smtp.ts";
+import { closeImap, imapClient } from "../mail/smtp.ts";
 import { mailServers } from "../config.ts";
 import { imapCredentials } from "../credentials.ts";
 import { emitMailcrmEvent } from "../events.ts";
@@ -134,6 +134,17 @@ async function readState(mailboxId: string): Promise<StateRow | null> {
        from mailcrm_sync_state where mailbox_id = $1 and folder = $2`,
     [mailboxId, FOLDER],
   );
+}
+
+/** ImapFlow answers `false` when a search fails or the connection drops: that is not "no new mail". */
+async function searchUids(
+  client: ImapFlow,
+  query: SearchObject,
+): Promise<number[]> {
+  const found = await client.search(query, { uid: true });
+  if (!found)
+    throw new Error("The mail server did not answer the search for new mail");
+  return found;
 }
 
 async function fetchSources(
@@ -327,24 +338,19 @@ export async function syncMailbox(
           ? new Date(prev.oldest_internal_date)
           : new Date();
         const since = new Date(before.getTime() - opts.backfillDays * DAY_MS);
-        const found =
-          (await client.search(
-            { since, before: new Date(before.getTime() + DAY_MS) },
-            { uid: true },
-          )) || [];
+        const found = await searchUids(client, {
+          since,
+          before: new Date(before.getTime() + DAY_MS),
+        });
         // Newest first going backwards, so repeated "Show older" keeps reaching further back.
         uids = found.sort((a, b) => b - a).slice(0, MAX_PER_RUN);
       } else if (initial || lastUid === 0) {
-        const found =
-          (await client.search(
-            { since: new Date(Date.now() - INITIAL_DAYS * DAY_MS) },
-            { uid: true },
-          )) || [];
+        const found = await searchUids(client, {
+          since: new Date(Date.now() - INITIAL_DAYS * DAY_MS),
+        });
         uids = found.sort((a, b) => a - b).slice(0, MAX_PER_RUN);
       } else {
-        const found =
-          (await client.search({ uid: `${lastUid + 1}:*` }, { uid: true })) ||
-          [];
+        const found = await searchUids(client, { uid: `${lastUid + 1}:*` });
         uids = found
           .filter((u) => u > lastUid)
           .sort((a, b) => a - b)
@@ -354,7 +360,7 @@ export async function syncMailbox(
     } finally {
       lock.release();
     }
-    await client.logout().catch(() => undefined);
+    await closeImap(client);
     client = null;
 
     const own = m.email.toLowerCase();
@@ -415,7 +421,7 @@ export async function syncMailbox(
     await recordFailure(m, prev, err).catch(() => undefined);
     return { ...base, error: (err as Error)?.message ?? "IMAP sync failed" };
   } finally {
-    if (client) await client.logout().catch(() => client?.close());
+    if (client) await closeImap(client);
     inflight.delete(mailboxId);
     publishUnibox({ type: "unibox.sync", mailboxId, state: "finished" });
   }

@@ -21,7 +21,7 @@ export default function NewLocationPage(props: Props) {
 
 async function NewLocation({ params, searchParams }: Props) {
   const { id } = await params;
-  // Added from a new contract: saving goes on to the contract.
+  // Added from a new contract or job: saving goes on to it.
   const then = addedFor(one((await searchParams).then));
   const { customer } = await apiGet<CustomerRecord>(`/customers/${id}`);
   return (
@@ -35,7 +35,9 @@ async function NewLocation({ params, searchParams }: Props) {
         detail={
           then === "contract"
             ? "The kitchen, its traps, and how the technician gets in. Then the contract."
-            : "The kitchen, its traps, and how the technician gets in."
+            : then === "job"
+              ? "The kitchen, its traps, and how the technician gets in. Then the job."
+              : "The kitchen, its traps, and how the technician gets in."
         }
       />
       <div className="card form-card">

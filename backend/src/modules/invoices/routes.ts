@@ -11,8 +11,9 @@ import {
   optionalText,
   requiredText,
 } from "../../http/validation.ts";
-import { READ_LIMIT, linkParams } from "../quotes/routes.ts";
+import { READ_LIMIT, WRITE_LIMIT, linkParams } from "../quotes/routes.ts";
 import {
+  payPublicInvoice,
   readPublicInvoice,
   readPublicInvoicePdf,
   readPublicReport,
@@ -237,6 +238,14 @@ export const invoiceRoutes = [
     limits: READ_LIMIT,
     params: linkParams,
     handler: ({ context, params }) => readPublicInvoice(context, params.token),
+  }),
+  route({
+    method: "post",
+    path: "/public/invoices/:token/pay",
+    access: access.link,
+    limits: WRITE_LIMIT,
+    params: linkParams,
+    handler: ({ context, params }) => payPublicInvoice(context, params.token),
   }),
   route({
     method: "get",

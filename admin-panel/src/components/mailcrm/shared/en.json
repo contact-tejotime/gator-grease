@@ -326,7 +326,7 @@
           "testMode": "Test mode is on: nothing is sent to real recipients.",
           "testModeFix": "Turn test mode off from the banner at the top of MailCRM when you're ready to send for real.",
           "testTo": "Every email goes to {to} instead of the lead.",
-          "testToFix": "That is on purpose on a computer used for development. On the server, clear MAILCRM_TEST_TO in the backend's env file and restart the backend to send to the real recipients."
+          "testToFix": "MAILCRM_TEST_TO is set in the backend's env file. Clear it and restart the backend to send to the real recipients."
         },
         "engine": {
           "label": "Scheduling engine",

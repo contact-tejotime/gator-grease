@@ -149,16 +149,15 @@ in the text too: **the visible link is not added by itself**, only the mail app'
 
 ### 4.4 Tests, Diagnose and test sends
 
-- **Test connection:** an SMTP login, and an IMAP login that opens INBOX.
+- **Test connection:** an SMTP login, and an IMAP login that opens INBOX. The IMAP half gets 30 seconds.
 - **Diagnose:** a stage by stage probe (DNS, TCP, TLS, EHLO, login, sender, recipient, data, IMAP) with the
   server's own lines, credentials hidden. If the other TLS mode works, it says which port to set.
 - **Send test email:** a real email, the same path campaigns use.
 - Diagnose and test sends wait 20 seconds between two runs of a mailbox (429 `COOLDOWN`, `retryAfter`).
 - **`MAILCRM_TEST_TO`** sends every email to that one address instead, with the real recipient in
-  `X-MailCRM-Original-To`.
-- **Unless `NODE_ENV` is `production`** (the backend's Docker image sets it), the project's own login never writes to a
-  lead: with `MAILCRM_TEST_TO` blank, every email goes to the mailbox itself. Health says so. Mailboxes in
-  `MAILCRM_MAILBOXES` do write to leads from anywhere, so set `MAILCRM_TEST_TO` with them.
+  `X-MailCRM-Original-To`. Health says so while it is on.
+- **Blank means the real leads, on every computer.** `NODE_ENV` plays no part. Set `MAILCRM_TEST_TO` on a computer
+  used for development before starting a campaign there.
 
 ## 5. The clock and background jobs
 

@@ -39,8 +39,16 @@ const environment = z
     TWILIO_ACCOUNT_SID: optional,
     TWILIO_AUTH_TOKEN: optional,
     TWILIO_FROM: optional,
+    DEMO_PAYMENTS: z.enum(["on", "off", ""]).default("off"),
   })
   .superRefine((env, context) => {
+    if (env.DEMO_PAYMENTS === "on" && env.NODE_ENV === "production") {
+      context.addIssue({
+        code: "custom",
+        path: ["DEMO_PAYMENTS"],
+        message: "must be off in production: it marks invoices paid for free",
+      });
+    }
     if (env.SMTP_HOST && !env.MAIL_FROM) {
       context.addIssue({
         code: "custom",
@@ -78,6 +86,8 @@ export type Config = {
   } | null;
   /** Null when text messages are switched off. */
   twilio: { accountSid: string; authToken: string; from: string } | null;
+  /** "Pay" on the invoice link marks it paid. No card is charged. */
+  demoPayments: boolean;
 };
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -119,5 +129,6 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
             from: env.TWILIO_FROM,
           }
         : null,
+    demoPayments: env.DEMO_PAYMENTS === "on",
   };
 }

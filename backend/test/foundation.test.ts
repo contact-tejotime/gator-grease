@@ -64,6 +64,9 @@ describe("settings", () => {
     expect(() =>
       loadConfig({ ...good, SMTP_HOST: "smtp.example.com" }),
     ).toThrow(/MAIL_FROM/);
+    expect(() =>
+      loadConfig({ ...good, NODE_ENV: "production", DEMO_PAYMENTS: "on" }),
+    ).toThrow(/DEMO_PAYMENTS must be off in production/);
     expect(() => loadConfig({ ...good, TWILIO_ACCOUNT_SID: "AC1" })).toThrow(
       /TWILIO_AUTH_TOKEN/,
     );

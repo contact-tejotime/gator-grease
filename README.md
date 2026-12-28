@@ -95,7 +95,7 @@ Both are off until their keys are set in the backend: `SMTP_HOST` and `MAIL_FROM
 Cold email for the office: admin panel, Marketing → MailCRM. How it works and why is in `docs/mailcrm.md`.
 
 - **It sends through the email login above,** `SMTP_USER` with its Gmail app password, and reads the replies there. There is nothing else to set. While `SMTP_HOST` is empty, everything works except sending.
-- **On your computer** it never writes to a lead: every email goes to that Gmail address itself, or to `MAILCRM_TEST_TO`.
+- **It writes to the real leads, from your own computer too.** To try things out, set `MAILCRM_TEST_TO` to your own address: every email then goes there instead.
 - **That inbox is shared.** Every office admin sees its mail in MailCRM, and Gmail's limit of about 500 emails a day covers the invoices too. To keep them apart, put a separate Gmail address with its app password in `MAILCRM_MAILBOXES`, on the server only.
 - **On Coolify,** run one copy of the backend. Opens, clicks, unsubscribes and API keys come in through the user site's public address.
 - **In every email,** US law wants your postal address and a way to opt out that people can see. Put the address in the mailbox's signature, and `{{signature}}` and `{{unsubscribe_link}}` in the text.
