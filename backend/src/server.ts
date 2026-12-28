@@ -10,6 +10,7 @@ import { removeExpiredLogins } from "./modules/auth/sessions.ts";
 import { planContractVisits } from "./modules/contracts/service.ts";
 import { sendHeldInvoices } from "./modules/invoices/service.ts";
 import { sendVisitReminders } from "./modules/scheduling/reminders.ts";
+import { startMailcrm, stopMailcrm } from "./modules/mailcrm/index.ts";
 import { createPgBossQueue } from "./queue/queue.ts";
 import { createLocalStorage } from "./storage/local.ts";
 
@@ -59,6 +60,8 @@ await queue.start({
     if (sent > 0) logger.info({ sent }, "held invoices sent");
   },
 });
+// MailCRM's sender, inbox sync and nightly jobs.
+await startMailcrm();
 const server = app.listen(config.port, () => {
   logger.info(
     {
@@ -77,7 +80,10 @@ async function stop(): Promise<void> {
   stopping = true;
   logger.info("stopping");
   setTimeout(() => process.exit(1), 15_000).unref();
-  await new Promise((resolve) => server.close(resolve));
+  const closed = new Promise((resolve) => server.close(resolve));
+  // Before waiting: MailCRM's open inbox streams would keep the server from closing.
+  await stopMailcrm();
+  await closed;
   await queue.stop();
   await pool.end();
   process.exit(0);

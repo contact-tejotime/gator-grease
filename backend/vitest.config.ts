@@ -18,6 +18,8 @@ export default defineConfig({
   test: {
     include: ["test/**/*.test.ts"],
     globalSetup: "test/global-setup.ts",
+    // Keeps every server a test starts on 127.0.0.1, away from other files' stand-ins.
+    setupFiles: ["test/loopback-servers.ts"],
     // Files run side by side: each one makes its own company.
     maxWorkers: 3,
     testTimeout: 20_000,
@@ -31,6 +33,17 @@ export default defineConfig({
       UPLOAD_DIR: "./uploads/test",
       SMTP_HOST: "",
       TWILIO_ACCOUNT_SID: "",
+      // Never a real mailbox or key from .env in a test.
+      MAILCRM_COMPANY_ID: "",
+      MAILCRM_MODE: "production",
+      MAILCRM_TEST_TO: "",
+      MAILCRM_MAILBOXES: "",
+      MAILCRM_SMTP_HOST: "127.0.0.1",
+      MAILCRM_IMAP_HOST: "",
+      MAILCRM_PUBLIC_BASE_URL: "",
+      MAILCRM_MAILTESTER_API_KEY: "",
+      GROQ_API_KEY: "",
+      GEMINI_API_KEY: "",
     },
   },
 });

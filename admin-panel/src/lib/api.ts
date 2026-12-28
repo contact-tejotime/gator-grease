@@ -13,7 +13,7 @@ import type { CurrentUser, Role } from "./user";
  * `io()` keeps the call, and all that follows it, out of pages drawn ahead of
  * time, so nobody is shown old data or yesterday's date.
  */
-async function callApi(path: string): Promise<Response> {
+export async function callApi(path: string): Promise<Response> {
   await io();
   const session = (await cookies()).get(SESSION_COOKIE);
   const forwardedFor = (await headers()).get("x-forwarded-for");

@@ -1,0 +1,832 @@
+/*
+ * MailCRM in this site's look. Its colors are set from the tokens in globals.css, then the bare
+ * elements its markup counts on, then the parts all its screens share (buttons, cards, tables,
+ * tabs, pills, fields, windows) with the same measures as the rest of the site. The layout of each
+ * screen is in screens.css. Every rule sits inside .mc-root, so none reaches another page.
+ */
+
+/* ---------- Colors ---------- */
+
+.mc-root {
+  --primary: var(--color-brand);
+  --primary-hover: var(--color-brand-hover);
+  --primary-active: var(--color-brand-dark);
+  --primary-soft: var(--color-today); /* the chosen row, card or line */
+  --primary-soft-fg: var(--tone-green-fg);
+  --text-link: var(--color-brand);
+
+  --blue-50: var(--tone-blue-bg);
+  --blue-100: var(--color-success-panel);
+  --blue-200: var(--color-success-panel-border);
+  --blue-600: var(--color-brand);
+  --blue-800: var(--tone-blue-fg);
+
+  --gray-50: var(--color-surface-subtle);
+  --gray-100: var(--color-divider-soft);
+  --gray-200: var(--color-border);
+  --gray-300: var(--color-border-control);
+  --gray-400: var(--color-ink-muted);
+  --gray-600: var(--color-ink-muted);
+
+  --green-50: var(--tone-green-bg);
+  --green-500: var(--color-accent);
+  --green-600: var(--color-brand);
+  --green-700: var(--tone-green-fg);
+  --red-50: var(--tone-red-bg);
+  --red-600: var(--color-danger);
+  --red-700: var(--tone-red-fg);
+  --amber-50: var(--tone-amber-bg);
+  --amber-200: var(--color-notice-panel-border);
+  --amber-400: var(--color-count-bg);
+  --amber-700: var(--tone-amber-fg);
+
+  --surface-card: var(--color-surface);
+  --surface-hover: var(--color-divider-soft);
+  --border-subtle: var(--color-border);
+  --border-default: var(--color-border-control);
+  --text-strong: var(--color-ink);
+  --text-body: var(--color-ink);
+  --text-muted: var(--color-ink-muted);
+  --text-subtle: var(--color-ink-muted);
+
+  --success: var(--color-brand);
+  --success-soft: var(--color-success-panel);
+  --warning: var(--tone-amber-fg);
+  --warning-soft: var(--tone-amber-bg);
+  --error: var(--color-danger);
+
+  /* Not in the design. Plum: personalized steps, A/B versions and a batch that is being sent, which
+     must not look like another status. */
+  --mc-plum-bg: #f3e6f5;
+  --mc-plum-fg: #6b2f78;
+  --mc-replies: #b4238a; /* the same as in the chart */
+  --mc-danger-line: #f0c2bd;
+  --mc-warning: #c26a06;
+
+  --ring: 0 0 0 3px rgb(23 105 74 / 28%);
+  --shadow-sm: none; /* cards are flat on this site */
+  --shadow-md: 0 8px 24px rgb(14 42 32 / 14%); /* menus, messages, windows */
+}
+
+/* ---------- Bare elements ---------- */
+
+:where(.mc-root) :is(h2, h3, h4, p) {
+  margin: revert;
+}
+
+:where(.mc-root) a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:where(.mc-root) button {
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+}
+
+:where(.mc-root) label {
+  display: block;
+  margin-bottom: 5px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-ink-muted);
+}
+
+:where(.mc-root) :is(input, textarea, select) {
+  width: 100%;
+  max-width: 100%;
+  padding: 9px 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background: #fff;
+  color: var(--color-ink);
+  font: inherit;
+  accent-color: var(--color-brand);
+}
+
+:where(.mc-root) :is(input, textarea, select):focus {
+  outline: none;
+  border-color: var(--color-brand);
+  box-shadow: var(--ring);
+}
+
+:where(.mc-root) textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+/* ---------- Page ---------- */
+
+.mc-page > .spread {
+  margin-bottom: 14px;
+}
+
+.mc-root :is(.section, .chart-card) {
+  margin-bottom: 18px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.mc-root :is(.section, .chart-card) > h2 {
+  margin: 0 0 14px;
+}
+
+/* On this site only h1 and h2 come in the display font. */
+.mc-root :is(h3, .mc-section-title, .mc-panel-title, .mc-collapse) {
+  font-family: var(--font-display);
+  font-weight: 600;
+}
+
+.mc-root .section > h2 + .hint {
+  margin-top: -8px;
+  margin-bottom: 12px;
+}
+
+.mc-root .hint {
+  margin-top: 6px;
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.mc-root .hint code {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: var(--color-divider-soft);
+}
+
+.mc-root .empty-note {
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--color-ink-muted);
+}
+
+.mc-root .mc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.mc-root .mc-grid.cols-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mc-root .mc-field.full {
+  grid-column: 1 / -1;
+}
+
+/* One under the other in a card: keep some distance from what is above. */
+.mc-root
+  :is(.section, :not([class]))
+  > *
+  + :is(.mc-field, .mc-subhead, .actions) {
+  margin-top: 16px;
+}
+
+/* ---------- Buttons ---------- */
+
+.mc-root :is(.btn-primary, .btn-ghost, .btn-danger) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: var(--control-height);
+  padding: 0 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-base);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mc-root .btn-primary {
+  background: var(--color-brand);
+  color: #fff;
+}
+
+.mc-root .btn-primary:hover:not(:disabled) {
+  background: var(--color-brand-hover);
+}
+
+.mc-root .btn-ghost {
+  border-color: var(--color-border-control);
+  background: #fff;
+  color: var(--color-ink);
+}
+
+.mc-root a.btn-ghost {
+  border: 1px solid var(--color-border-control);
+}
+
+.mc-root .btn-ghost:hover:not(:disabled) {
+  background: var(--color-surface-subtle);
+}
+
+.mc-root .btn-danger {
+  background: var(--color-danger);
+  color: #fff;
+}
+
+.mc-root .btn-danger:hover:not(:disabled) {
+  background: var(--tone-red-fg);
+}
+
+.mc-root .btn-small {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: 12.5px;
+}
+
+.mc-root .btn-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+.mc-root .btn-link:hover:not(:disabled) {
+  color: var(--color-brand-dark);
+  text-decoration: underline;
+}
+
+.mc-root :is(.btn-primary, .btn-ghost, .btn-danger, .btn-link):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.mc-root .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.mc-root .row-actions {
+  display: flex;
+  gap: 10px;
+  white-space: nowrap;
+}
+
+.mc-root .row-actions a {
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+/* ---------- Numbers ---------- */
+
+.mc-root .kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.mc-root .kpi-card {
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+.mc-root :is(.kpi-label, .kpi-sub) {
+  font-size: var(--text-sm);
+  color: var(--color-ink-muted);
+}
+
+.mc-root .kpi-value {
+  margin: 4px 0 2px;
+  font: 600 var(--text-3xl) / 1.2 var(--font-display);
+  font-variant-numeric: proportional-nums;
+}
+
+.mc-root .summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-subtle);
+}
+
+.mc-root .mc-progressbar {
+  flex: 1;
+  height: 8px;
+  border-radius: var(--radius-pill);
+  background: var(--tone-neutral-bg);
+  overflow: hidden;
+}
+
+.mc-root .progress-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--color-brand);
+}
+
+/* ---------- Tables ---------- */
+
+.mc-root .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+
+/* Already in a card or a window. */
+.mc-root
+  :is(.section, .chart-card, .confirm-card, .mc-feature-card, .mc-chart-table)
+  .table-wrap {
+  border: 0;
+  border-radius: 0;
+}
+
+.mc-root .store-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.mc-root .store-table th {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-subtle);
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.mc-root .store-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--color-divider-soft);
+}
+
+.mc-root .store-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.mc-root .store-table tbody tr:hover td {
+  background: var(--color-surface-subtle);
+}
+
+.mc-root .store-table td.nm {
+  font-weight: 600;
+}
+
+.mc-root .store-table :is(th, td).mc-numeric {
+  text-align: right;
+}
+
+/* What is ticked in a table: the dark strip of the design. */
+.mc-root .bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 10px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--color-brand-dark);
+  color: var(--color-on-dark);
+}
+
+.mc-root .bulk-bar .count {
+  font-weight: 700;
+}
+
+.mc-root .bulk-bar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-on-dark-label);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-on-dark);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mc-root .bulk-bar button:hover:not(:disabled) {
+  background: var(--color-brand-mid);
+}
+
+.mc-root .bulk-bar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Tabs, pills, choices ---------- */
+
+.mc-root .tab-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.mc-root .tab-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -1px;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--color-ink-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mc-root .tab-link:hover {
+  color: var(--color-ink);
+}
+
+.mc-root .tab-link.active {
+  border-bottom-color: var(--color-brand);
+  color: var(--color-ink);
+}
+
+.mc-root .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.mc-root .badge::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.mc-root .badge-active {
+  background: var(--tone-green-bg);
+  color: var(--tone-green-fg);
+}
+
+.mc-root .badge-inactive {
+  background: var(--tone-neutral-bg);
+  color: var(--tone-neutral-fg);
+}
+
+.mc-root .badge-amber {
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+}
+
+.mc-root .badge-red {
+  background: var(--tone-red-bg);
+  color: var(--tone-red-fg);
+}
+
+.mc-root .badge-blue {
+  background: var(--tone-blue-bg);
+  color: var(--tone-blue-fg);
+}
+
+.mc-root .badge-purple {
+  background: var(--mc-plum-bg);
+  color: var(--mc-plum-fg);
+}
+
+.mc-root .chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.mc-root .pill-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-control);
+  border-radius: var(--radius-pill);
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mc-root .pill-choice:hover {
+  border-color: var(--color-ink-muted);
+}
+
+.mc-root .pill-choice.selected {
+  border-color: var(--color-brand);
+  background: var(--color-success-panel);
+  color: var(--tone-green-fg);
+}
+
+/* The track is drawn inside the button, so that a phone can have a taller button. */
+.mc-root .switch {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 36px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-border-dashed);
+  vertical-align: middle;
+}
+
+.mc-root .switch::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 10px);
+  left: 0;
+  width: 100%;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  transition: background 0.15s ease;
+}
+
+.mc-root .switch .knob {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease;
+}
+
+.mc-root .switch.on {
+  color: var(--color-brand);
+}
+
+.mc-root .switch.on .knob {
+  transform: translateX(16px);
+}
+
+.mc-root .switch.sm {
+  width: 30px;
+  height: 16px;
+}
+
+.mc-root .switch.sm::before {
+  top: calc(50% - 8px);
+  height: 16px;
+}
+
+.mc-root .switch.sm .knob {
+  top: calc(50% - 6px);
+  width: 12px;
+  height: 12px;
+}
+
+.mc-root .switch.sm.on .knob {
+  transform: translateX(14px);
+}
+
+.mc-root .switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---------- Search and filters ---------- */
+
+.mc-root :is(.toolbar-row, .filter-row) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.mc-root .filter-row :is(input, select) {
+  width: auto;
+}
+
+.mc-root .filter-row input[type="search"] {
+  flex: 1;
+  min-width: 180px;
+  max-width: 420px;
+}
+
+.mc-root .search-box {
+  position: relative;
+  flex: 1;
+  max-width: 420px;
+}
+
+.mc-root .search-box svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  transform: translateY(-50%);
+  color: var(--color-ink-muted);
+  pointer-events: none;
+}
+
+.mc-root .search-box input {
+  width: 100%;
+  max-width: none;
+  padding-left: 34px;
+}
+
+/* ---------- Messages, windows, loading ---------- */
+
+.mc-root .alert {
+  margin-bottom: 18px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-subtle);
+}
+
+.mc-root .alert.err {
+  border-color: transparent;
+  background: var(--tone-red-bg);
+  color: var(--tone-red-fg);
+}
+
+.mc-root .alert.warn {
+  border-color: var(--color-notice-panel-border);
+  background: var(--tone-amber-bg);
+  color: var(--tone-amber-fg);
+}
+
+.mc-root .alert.ok {
+  border-color: var(--color-success-panel-border);
+  background: var(--color-success-panel);
+}
+
+.mc-root .alert ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.mc-root .confirm-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgb(14 42 32 / 55%);
+}
+
+.mc-root .confirm-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.mc-root .confirm-card h3 {
+  margin: 0 0 8px;
+  font: 600 var(--text-md) / 1.3 var(--font-display);
+}
+
+.mc-root .confirm-card p {
+  margin: 0 0 16px;
+  color: var(--color-ink-muted);
+}
+
+.mc-root .confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.mc-root .mc-skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--color-divider);
+}
+
+.mc-root .mc-skeleton.circle {
+  border-radius: 50%;
+}
+
+.mc-root .spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: mc-spin 0.6s linear infinite;
+  vertical-align: -0.15em;
+}
+
+@keyframes mc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-root .spinner {
+    animation-duration: 1.4s;
+  }
+}
+
+/* ---------- Phones ---------- */
+
+@media (max-width: 760px) {
+  .mc-root :is(.mc-grid, .mc-grid.cols-3) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 799px) {
+  /* iPhones zoom in on a field with smaller letters. */
+  .mc-root.mc-root :is(input, textarea, select) {
+    font-size: 16px;
+  }
+
+  /* As on the rest of the site, every button, field and tab is at least 40px high. */
+  .mc-root.mc-root
+    :is(button, input, select, nav a, .btn-primary, .btn-ghost, .btn-danger) {
+    min-height: 40px;
+  }
+
+  .mc-root.mc-root summary {
+    padding-block: 11px;
+  }
+
+  .mc-root.mc-root nav a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .mc-root.mc-root :is(.mc-icon-btn, .mc-drag) {
+    min-width: 40px;
+  }
+
+  .mc-root.mc-root .switch {
+    height: 40px;
+  }
+
+  .mc-root.mc-root .mc-tour-dots .mc-tour-dot {
+    display: flex;
+    align-items: center;
+    background: none;
+  }
+
+  .mc-root .mc-tour-dot::before {
+    content: "";
+    width: 100%;
+    height: 10px;
+    border-radius: var(--radius-pill);
+    background: var(--color-border-control);
+  }
+
+  .mc-root .mc-tour-dot.is-done::before,
+  .mc-root .mc-tour-dot.is-current::before {
+    background: var(--color-brand);
+  }
+
+  /* A phone has no arrow keys. */
+  .mc-root .mc-tour-keys {
+    display: none;
+  }
+
+  .mc-root .mc-toc {
+    align-items: center;
+  }
+
+  .mc-root .tab-nav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .mc-root :is(.btn-primary, .btn-ghost, .btn-danger) {
+    white-space: normal;
+  }
+}

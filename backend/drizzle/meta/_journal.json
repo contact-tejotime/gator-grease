@@ -78,6 +78,13 @@
       "when": 1798268894122,
       "tag": "0010_two_staff_roles",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798445728078,
+      "tag": "0011_mailcrm",
+      "breakpoints": true
     }
   ]
 }

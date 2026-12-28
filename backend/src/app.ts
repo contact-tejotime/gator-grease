@@ -22,6 +22,7 @@ import { reportRoutes } from "./modules/reports/routes.ts";
 import { schedulingRoutes } from "./modules/scheduling/routes.ts";
 import { searchRoutes } from "./modules/search/routes.ts";
 import { staffRoutes } from "./modules/staff/routes.ts";
+import { mountMailcrm } from "./modules/mailcrm/mount.ts";
 
 export const API_PREFIX = "/api/v1";
 
@@ -87,6 +88,9 @@ export function createApp(
     });
     next();
   });
+
+  // Before the JSON parser: MailCRM reads larger bodies, and only after its own login check.
+  mountMailcrm(app, context, API_PREFIX);
 
   app.use(express.json({ limit: "200kb" }));
   mountRoutes(app, context, API_PREFIX, routeList);

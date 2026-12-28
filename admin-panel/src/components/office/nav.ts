@@ -49,6 +49,10 @@ export const officeNav: NavGroup[] = [
     ],
   },
   {
+    label: "Marketing",
+    items: [{ label: "MailCRM", href: routes.mailcrm, icon: "mail" }],
+  },
+  {
     label: "Compliance",
     items: [
       {

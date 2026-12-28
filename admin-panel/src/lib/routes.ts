@@ -27,6 +27,7 @@ export const routes = {
   reportCsv: (name: string, rangeQuery: string) =>
     `/api/v1/reports/${name}.csv${rangeQuery}`,
   account: "/account",
+  mailcrm: "/mailcrm",
   settings: "/settings",
   settingsTab: (tab: string) => `/settings?tab=${tab}`,
   search: "/search",

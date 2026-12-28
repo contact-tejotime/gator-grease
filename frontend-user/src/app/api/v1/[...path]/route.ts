@@ -16,6 +16,9 @@ const TO_BACKEND = [
   "x-file-name",
   "x-forwarded-for",
 ];
+/** MailCRM's API for scripts (docs/mailcrm.md) logs in with a key in a header, not a cookie. */
+const KEY_API = "/api/v1/mailcrm-api/";
+const KEY_HEADERS = ["authorization", "x-api-key", "mcp-protocol-version"];
 const TO_BROWSER = [
   "cache-control",
   "content-disposition",
@@ -47,7 +50,8 @@ async function forward(request: NextRequest): Promise<Response> {
   }
 
   const headers = new Headers({ "x-gg-site": SITE });
-  for (const name of TO_BACKEND) {
+  const withKey = request.nextUrl.pathname.startsWith(KEY_API);
+  for (const name of withKey ? [...TO_BACKEND, ...KEY_HEADERS] : TO_BACKEND) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

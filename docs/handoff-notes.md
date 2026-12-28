@@ -9,6 +9,9 @@ portal. It has three portals, all in the browser: office, technician
 This project is the approved design turned into code. Read this page once
 before you start wiring it to data.
 
+MailCRM (Marketing in the office) came later and has its own handoff:
+[mailcrm.md](mailcrm.md).
+
 Contents
 
 1. [What is done and what is not](#1-what-is-done-and-what-is-not)

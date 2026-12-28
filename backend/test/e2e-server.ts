@@ -28,5 +28,21 @@ Object.assign(process.env, {
   UPLOAD_DIR,
   SMTP_HOST: "",
   TWILIO_ACCOUNT_SID: "",
+  // MailCRM: one sample mailbox on a server that is not there, so nothing can go out.
+  MAILCRM_COMPANY_ID: "",
+  MAILCRM_MODE: "production",
+  MAILCRM_TEST_TO: "",
+  MAILCRM_MAILBOXES:
+    '[{"email":"hello@example.com","name":"Gator Grease","password":"sample"}]',
+  MAILCRM_SMTP_HOST: "127.0.0.1",
+  MAILCRM_SMTP_PORT: "9",
+  MAILCRM_IMAP_HOST: "",
+  MAILCRM_PUBLIC_BASE_URL: "",
+  MAILCRM_MAILTESTER_API_KEY: "",
+  GROQ_API_KEY: "",
+  GEMINI_API_KEY: "",
 });
+// MailCRM looks up who hosts a lead's mailbox. The tests don't wait for the network.
+const { setMxLookupForTests } = await import("../src/modules/mailcrm/mx.ts");
+setMxLookupForTests(() => Promise.resolve([]));
 await import("../src/server.ts");

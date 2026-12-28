@@ -8,6 +8,7 @@ Management system for a grease trap cleaning company: office, technicians and cu
 | `admin-panel` | Site for admins: Next.js | 3000 |
 | `frontend-user` | Site for technicians and customers: Next.js | 3001 |
 | `docs` | Requirements and the design prototype | |
+| `n8n-nodes-mailcrm` | MailCRM's node for n8n, a package of its own | |
 
 The browser only talks to the two sites. Each site passes `/api` on to the backend.
 
@@ -43,6 +44,7 @@ These addresses receive nothing. To try out emails, set `SEED_EMAILS` to address
 | --- | --- | --- |
 | `npm test` | `backend` | Every API route. Empties `gator_grease_test` first. |
 | `npm run e2e` | `admin-panel`, `frontend-user` | The pages in Chrome at 360px and 1280px |
+| `npm run smoke:mailcrm -- quick` | `backend` | MailCRM over real HTTP, on databases of its own and a stand-in mail server. Without `-- quick` it checks everything and takes about 10 minutes. |
 | `npm run lint`, `npm run typecheck` | all three | Code rules and types |
 
 Before `npm run e2e`, run `npm run build` in both sites. Run one test command at a time: they share the test database.
@@ -87,3 +89,13 @@ Back up the database and the uploads volume. Signed manifests live in the volume
 ## Email and text messages
 
 Both are off until their keys are set in the backend: `SMTP_HOST` and `MAIL_FROM` for email, the three `TWILIO_` values for texts. While they are off, nothing is sent, no error shows, and staff copy the link from the page instead.
+
+## MailCRM
+
+Cold email for the office: admin panel, Marketing → MailCRM. How it works and why is in `docs/mailcrm.md`.
+
+- **It sends through the email login above,** `SMTP_USER` with its Gmail app password, and reads the replies there. There is nothing else to set. While `SMTP_HOST` is empty, everything works except sending.
+- **On your computer** it never writes to a lead: every email goes to that Gmail address itself, or to `MAILCRM_TEST_TO`.
+- **That inbox is shared.** Every office admin sees its mail in MailCRM, and Gmail's limit of about 500 emails a day covers the invoices too. To keep them apart, put a separate Gmail address with its app password in `MAILCRM_MAILBOXES`, on the server only.
+- **On Coolify,** run one copy of the backend. Opens, clicks, unsubscribes and API keys come in through the user site's public address.
+- **In every email,** US law wants your postal address and a way to opt out that people can see. Put the address in the mailbox's signature, and `{{signature}}` and `{{unsubscribe_link}}` in the text.

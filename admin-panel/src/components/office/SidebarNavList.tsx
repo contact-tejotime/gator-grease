@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Fragment } from "react";
+import McNavBadge from "@/components/mailcrm/McNavBadge";
 import { Icon } from "@/components/ui";
 import { cx } from "@/lib/cx";
+import { routes } from "@/lib/routes";
 import { isNavItemActive, officeNav, type NavCounts } from "./nav";
 
 type SidebarNavListProps = {
@@ -38,6 +40,8 @@ export function SidebarNavList({ pathname, counts }: SidebarNavListProps) {
                     {count}
                   </span>
                 )}
+                {/* MailCRM counts its own unread replies and notifications. */}
+                {item.href === routes.mailcrm && pathname && <McNavBadge />}
               </Link>
             );
           })}

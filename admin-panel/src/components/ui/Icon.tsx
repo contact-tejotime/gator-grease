@@ -26,6 +26,7 @@ const PATHS = {
   upload: "M12 16V4M7 9l5-5 5 5M4 20h16",
   card: "M3 6h18v12H3zM3 10h18M7 15h4",
   chart: "M4 20h16M7 17v-5M12 17V7M17 17v-8",
+  mail: "M4 6h16v12H4zM4 7l8 6 8-6",
 } as const;
 
 export type IconName = keyof typeof PATHS;
