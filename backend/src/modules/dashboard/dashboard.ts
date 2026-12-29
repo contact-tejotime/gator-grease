@@ -294,6 +294,7 @@ export async function readDashboard(
         place: row.place,
         state: row.state,
         stateText: row.stateText,
+        onItsWay: row.onItsWay,
         balanceCents: row.balanceCents,
       })),
       more: {

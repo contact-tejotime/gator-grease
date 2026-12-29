@@ -7,17 +7,17 @@ import {
   handBacks,
   jobs,
   locations,
-  userRoles,
   users,
 } from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
 import { whenLabel, type DateString } from "../../lib/dates.ts";
 import { conflict, notFound } from "../../lib/errors.ts";
 import { handBackNotice } from "../../messages/templates.ts";
-import { loadCompany, type Company } from "../company/company.ts";
+import { loadCompany } from "../company/company.ts";
 import { writeDiary } from "../jobs/diary.ts";
 import type { Delivery } from "../jobs/notify.ts";
 import { lockOpenJob, requireJob } from "../jobs/service.ts";
+import { tellOffice } from "../staff/office.ts";
 import {
   describeBookings,
   insertBooking,
@@ -70,36 +70,6 @@ export async function ownBookingOf(
     .for("update");
   if (!booking) throw notFound("This job is not on your list.");
   return booking;
-}
-
-/** Emails the office: every admin. */
-async function tellOffice(
-  context: AppContext,
-  tx: Executor,
-  company: Company,
-  content: ReturnType<typeof handBackNotice>,
-): Promise<void> {
-  const people = await tx
-    .select({ id: users.id, email: users.email })
-    .from(users)
-    .innerJoin(userRoles, eq(userRoles.userId, users.id))
-    .where(
-      and(
-        eq(users.companyId, company.id),
-        eq(users.status, "active"),
-        eq(userRoles.role, "admin"),
-      ),
-    );
-  for (const person of people) {
-    await context.messenger.send(tx, {
-      companyId: company.id,
-      company: company.name,
-      channel: "email",
-      to: person.email,
-      userId: person.id,
-      content,
-    });
-  }
 }
 
 export async function handBackJob(

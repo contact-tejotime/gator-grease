@@ -73,6 +73,7 @@ export type Dashboard = {
       place: string | null;
       state: PaymentState;
       stateText: string;
+      onItsWay: boolean;
       balanceCents: number;
     }[];
     more: { count: number; cents: number; overdueCount: number };
@@ -93,6 +94,17 @@ export type Dashboard = {
 };
 
 export type NeedsYouItem =
+  | {
+      kind: "online_payment_problem";
+      count: number;
+      /** The oldest one. */
+      payment: {
+        invoiceId: string;
+        label: string;
+        customer: string;
+        problem: string;
+      };
+    }
   | {
       kind: "invoice_overdue";
       count: number;
@@ -180,6 +192,20 @@ function deadlineWords(daysLeft: number | null): string {
 /** One line of "Needs you today", in the office's words. */
 export function needWords(item: NeedsYouItem, timeZone: string): NeedWords {
   switch (item.kind) {
+    case "online_payment_problem": {
+      const { payment } = item;
+      return {
+        title:
+          item.count === 1
+            ? `Look at the online payment of ${payment.customer}`
+            : `Look at ${number(item.count)} online payments`,
+        detail: `${item.count === 1 ? "" : `First ${payment.customer}. `}${payment.label}: ${payment.problem}`,
+        action: {
+          label: "Open the invoice",
+          href: routes.invoice(payment.invoiceId),
+        },
+      };
+    }
     case "invoice_overdue": {
       const { invoice } = item;
       if (item.count === 1) {

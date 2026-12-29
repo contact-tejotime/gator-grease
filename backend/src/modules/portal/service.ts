@@ -29,6 +29,7 @@ import { frequencyLabel } from "../jobs/words.ts";
 import { createRecordLink } from "../links/service.ts";
 import { readManifestPdf } from "../loads/manifests.ts";
 import { manifestLabel } from "../loads/rules.ts";
+import { cardView, savedCardOf } from "../online/summary.ts";
 import { totalsOf } from "../pricing/rules.ts";
 import { storeReportPdf } from "../reports/service.ts";
 import { chooseOfferOf, readOffersOf } from "../scheduling/offers.ts";
@@ -322,7 +323,9 @@ export async function readOverview(context: AppContext, user: CurrentUser) {
         daysLate: card.daysLate,
       })),
     ...billed
-      .filter(({ summary }) => OPEN_STATES.has(summary.state))
+      .filter(
+        ({ summary }) => OPEN_STATES.has(summary.state) && !summary.onItsWay,
+      )
       .sort(
         (a, b) =>
           Number(b.summary.state === "overdue") -
@@ -448,10 +451,17 @@ export async function listPortalInvoices(
           .select({ id: locations.id, name: locations.name })
           .from(locations)
           .where(inArray(locations.id, placeIds));
-  const open = rows.filter(({ summary }) => OPEN_STATES.has(summary.state));
+  // Money that is on its way is not asked for again.
+  const open = rows.filter(
+    ({ summary }) => OPEN_STATES.has(summary.state) && !summary.onItsWay,
+  );
+  const card = context.stripe
+    ? await savedCardOf(db, customerId, context.stripe.live)
+    : null;
   return {
     today,
     readOnly: user.readOnly,
+    savedCard: card && cardView(card),
     totals: {
       openCents: open.reduce(
         (sum, { summary }) => sum + summary.balanceCents,
@@ -478,7 +488,9 @@ const portalSummary = (summary: InvoiceSummary) => ({
   stateText: summary.stateText,
   totalCents: summary.totalCents,
   paidCents: summary.paidCents,
+  refundedCents: summary.refundedCents,
   balanceCents: summary.balanceCents,
+  onItsWay: summary.onItsWay,
   issuedOn: summary.issuedOn,
   dueOn: summary.dueOn,
 });

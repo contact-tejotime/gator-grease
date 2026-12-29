@@ -99,7 +99,13 @@ export async function addPlace(office: Call, gallons: number[], extra = {}) {
 export async function finishVisit(
   phone: Call,
   jobId: string,
-  input: { gallons: number; today: string; customer?: string },
+  input: {
+    gallons: number;
+    today: string;
+    customer?: string;
+    /** "Take payment" on site: the invoice waits for it. */
+    takePayment?: boolean;
+  },
 ) {
   const report = (await phone("get", `/tech/jobs/${jobId}/report`)).body as {
     questions: {
@@ -156,6 +162,7 @@ export async function finishVisit(
   }
   const done = await phone("post", `/tech/jobs/${jobId}/complete`, {
     openForBusiness: true,
+    ...(input.takePayment && { takePayment: true }),
   });
   if (done.status !== 200) {
     throw new Error(`Not completed: ${JSON.stringify(done.body)}`);

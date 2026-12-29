@@ -51,8 +51,18 @@ export type Location = {
 };
 
 export type LocationPage = Location & { customer: Customer };
+/** The card a customer agreed to have charged after later visits. */
+export type SavedCard = {
+  /** "Visa ending 4242" */
+  label: string;
+  /** "12/2030" */
+  expiry: string | null;
+  agreedAt: string;
+};
+
 export type CustomerRecord = {
   customer: Customer;
+  savedCard: SavedCard | null;
   locations: (Location & { contract: ContractSummary | null })[];
   contracts: ContractSummary[];
 };

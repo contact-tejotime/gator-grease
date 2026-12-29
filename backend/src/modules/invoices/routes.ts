@@ -9,6 +9,7 @@ import {
   optionalEmail,
   optionalMobileNumber,
   optionalText,
+  queryFlag,
   requiredText,
 } from "../../http/validation.ts";
 import { READ_LIMIT, WRITE_LIMIT, linkParams } from "../quotes/routes.ts";
@@ -237,7 +238,9 @@ export const invoiceRoutes = [
     access: access.link,
     limits: READ_LIMIT,
     params: linkParams,
-    handler: ({ context, params }) => readPublicInvoice(context, params.token),
+    query: z.object({ check: queryFlag }),
+    handler: ({ context, params, query }) =>
+      readPublicInvoice(context, params.token, query.check),
   }),
   route({
     method: "post",

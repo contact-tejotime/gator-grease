@@ -2060,3 +2060,12 @@ textarea.field {
     min-height: 40px;
   }
 }
+
+/* The code a customer scans to pay on their own phone. */
+.pay-code {
+  display: block;
+  width: 100%;
+  max-width: 300px;
+  height: auto;
+  margin: 0 auto;
+}

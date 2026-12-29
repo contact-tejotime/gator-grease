@@ -378,8 +378,39 @@ export function invoiceReady(input: {
   reminder: boolean;
   /** The service report waits for the payment. */
   reportHeld: boolean;
+  /** The customer can pay on the link, by card or from a bank account. */
+  payOnline: boolean;
+  /** An online payment that did not go through, as a sentence. */
+  failed: string | null;
 }): MessageContent {
+  const how = input.payOnline
+    ? "Pay by card or from your bank account with the button below. There you also find the invoice and the PDF."
+    : "The link shows the invoice, how to pay and the PDF.";
+  const see = input.payOnline ? "See and pay it" : "See it";
+  const common = {
+    button: {
+      label: input.payOnline ? "See and pay the invoice" : "See the invoice",
+      url: input.url,
+    },
+  };
+  const rest = input.reportHeld
+    ? `${how} Your service report is released to you as soon as the invoice is paid in full.`
+    : how;
+  if (input.failed) {
+    return {
+      ...common,
+      template: "payment_failed",
+      subject: `Payment did not go through, invoice ${input.label}`,
+      lines: [
+        `Hi ${input.name},`,
+        `${input.failed} Invoice ${input.label} for ${input.what} is open: ${input.balance}. ${input.due}.`,
+        rest,
+      ],
+      text: `${input.company}: ${input.failed} Invoice ${input.label} is open, ${input.balance}. ${see}: {link}`,
+    };
+  }
   return {
+    ...common,
     template: input.reminder ? "invoice_reminder" : "invoice_ready",
     subject: input.reminder
       ? `Reminder: invoice ${input.label} from ${input.company}`
@@ -389,14 +420,57 @@ export function invoiceReady(input: {
       input.reminder
         ? `This is a reminder that invoice ${input.label} for ${input.what} is still open: ${input.balance}. ${input.due}.`
         : `Here is invoice ${input.label} for ${input.what}: ${input.balance}. ${input.due}.`,
-      input.reportHeld
-        ? "The link shows the invoice, how to pay and the PDF. Your service report is released to you as soon as the invoice is paid in full."
-        : "The link shows the invoice, how to pay and the PDF.",
+      rest,
+    ],
+    text: input.reminder
+      ? `${input.company}: reminder, invoice ${input.label} is open, ${input.balance}. ${input.due}. ${see}: {link}`
+      : `${input.company}: invoice ${input.label} for ${input.what}, ${input.balance}. ${input.due}. ${see}: {link}`,
+  };
+}
+
+/** Money given back to the card or the bank account it came from. */
+export function refundMade(input: {
+  company: string;
+  name: string;
+  label: string;
+  amount: string;
+  /** "Visa ending 4242". */
+  to: string;
+  bank: boolean;
+  url: string;
+}): MessageContent {
+  return {
+    template: "refund_made",
+    subject: `Refund of ${input.amount}, invoice ${input.label}`,
+    lines: [
+      `Hi ${input.name},`,
+      `We gave ${input.amount} of invoice ${input.label} back to ${input.to}.`,
+      input.bank
+        ? "Your bank usually shows it within 5 business days."
+        : "Your bank usually shows it within 5 to 10 business days.",
     ],
     button: { label: "See the invoice", url: input.url },
-    text: input.reminder
-      ? `${input.company}: reminder, invoice ${input.label} is open, ${input.balance}. ${input.due}. See it: {link}`
-      : `${input.company}: invoice ${input.label} for ${input.what}, ${input.balance}. ${input.due}. See it: {link}`,
+    text: `${input.company}: we gave ${input.amount} of invoice ${input.label} back to ${input.to}. {link}`,
+  };
+}
+
+/** To the office: something about an online payment needs a person. */
+export function onlinePaymentNotice(input: {
+  company: string;
+  label: string;
+  customer: string;
+  problem: string;
+  url: string;
+}): MessageContent {
+  return {
+    template: "online_payment_notice",
+    subject: `Online payment, invoice ${input.label}, ${input.customer}`,
+    lines: [
+      `Invoice ${input.label}, ${input.customer}: ${input.problem}`,
+      "You find it on the dashboard under Needs you, until someone marks it as done.",
+    ],
+    button: { label: "Open the invoice", url: input.url },
+    text: `${input.company}: invoice ${input.label}, ${input.customer}: ${input.problem} {link}`,
   };
 }
 

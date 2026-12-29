@@ -1,26 +1,37 @@
 import { and, desc, eq } from "drizzle-orm";
 import type { AppContext } from "../../context.ts";
 import type { Executor } from "../../db/client.ts";
-import { bookings, jobs, locations } from "../../db/schema/index.ts";
+import { bookings, invoices, jobs, locations } from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
 import { localDate } from "../../lib/dates.ts";
 import { badRequest, conflict, notFound } from "../../lib/errors.ts";
 import { loadCompany, todayOf, type Company } from "../company/company.ts";
 import type { Delivery } from "../jobs/notify.ts";
+import { createRecordLink } from "../links/service.ts";
+import { savedCardForInvoice } from "../online/summary.ts";
 import { HOLD_MINUTES } from "./rules.ts";
 import {
+  canPayOnline,
+  jobsOfInvoice,
+  lockInvoice,
   recipientsOf,
   releaseHold,
   sendAfterPartPayment,
   takePayment,
   type Invoice,
 } from "./service.ts";
-import { liveInvoiceOfJob, paidOf, summarize } from "./summary.ts";
+import {
+  liveInvoiceOfJob,
+  paidOf,
+  summarize,
+  type InvoiceSummary,
+} from "./summary.ts";
 
 /*
  * "Take payment" on the technician's phone. The technician records money
- * they took on site: cash, a check, or a card on the company's own reader.
- * The amount is shown only here.
+ * they took on site: cash, a check, or a card on the company's own reader. Or
+ * the customer pays on their own phone, with a code the technician shows. The
+ * amount is shown only here.
  */
 
 export const ON_SITE_METHODS = ["cash", "check", "card"] as const;
@@ -70,14 +81,36 @@ async function ownFinishedVisit(
   return row;
 }
 
-/** Why the technician cannot take a payment for this invoice, if so. */
-function blockOf(invoice: Invoice | null, balanceCents: number) {
-  if (!invoice) return "This job has no invoice yet. Ask the office.";
+/** The invoice of a visit, and why the technician cannot take a payment, if so. */
+async function billOf(
+  context: AppContext,
+  executor: Executor,
+  company: Company,
+  jobId: string,
+) {
+  const invoice = await liveInvoiceOfJob(executor, jobId);
+  const summary = invoice
+    ? summarize(
+        invoice,
+        (await paidOf(executor, [invoice.id])).get(invoice.id),
+        todayOf(context, company),
+      )
+    : null;
+  return { invoice, summary, blocked: blockOf(invoice, summary) };
+}
+
+function blockOf(invoice: Invoice | null, summary: InvoiceSummary | null) {
+  if (!invoice || !summary) {
+    return "This job has no invoice yet. Ask the office.";
+  }
   if (invoice.status === "void") return "The invoice of this job is void.";
   if (invoice.locationId === null) {
     return "This visit is on a combined invoice. The office bills it.";
   }
-  if (invoice.status === "sent" && balanceCents === 0) {
+  if (summary.onItsWay) {
+    return "The payment is on its way. There is nothing more to take.";
+  }
+  if (invoice.status === "sent" && summary.balanceCents === 0) {
     return "The invoice is paid in full.";
   }
   if (invoice.totalCents <= 0) {
@@ -99,14 +132,23 @@ export async function readTechPayment(
     jobId,
     company,
   );
-  const invoice = await liveInvoiceOfJob(context.db, jobId);
-  const paid = invoice
-    ? (await paidOf(context.db, [invoice.id])).get(invoice.id)
-    : undefined;
-  const summary = invoice
-    ? summarize(invoice, paid, todayOf(context, company))
-    : null;
+  const { invoice, summary, blocked } = await billOf(
+    context,
+    context.db,
+    company,
+    jobId,
+  );
   const to = invoice ? await recipientsOf(context.db, invoice) : null;
+  const chargesCards =
+    company.chargeSavedCards && company.sendInvoiceOnCompletion;
+  const card =
+    invoice && context.stripe && chargesCards
+      ? await savedCardForInvoice(context, context.db, {
+          customerId: invoice.customerId,
+          live: context.stripe.live,
+          visits: await jobsOfInvoice(context.db, invoice),
+        })
+      : null;
   return {
     job: {
       id: jobId,
@@ -121,12 +163,17 @@ export async function readTechPayment(
       totalCents: summary.totalCents,
       paidCents: summary.paidCents,
       balanceCents: summary.balanceCents,
+      onItsWay: summary.onItsWay,
       heldUntil: summary.heldUntil,
     },
     /** Where the receipt or the invoice goes. */
     sendsTo: to ? [...to.emails, ...(to.mobile ? [to.mobile] : [])] : [],
-    blocked: blockOf(invoice, summary?.balanceCents ?? 0),
+    blocked,
     methods: ON_SITE_METHODS,
+    /** The customer can pay on their own phone. */
+    payByPhone: !blocked && canPayOnline(context, summary?.balanceCents ?? 0),
+    /** "Visa ending 4242": charged when nobody pays on site. */
+    savedCard: card?.coversVisits ? card.label : null,
     holdMinutes: HOLD_MINUTES,
   };
 }
@@ -153,14 +200,7 @@ export async function takeTechPayment(
   return context.db.transaction(async (tx) => {
     const company = await loadCompany(tx, user.companyId);
     await ownFinishedVisit(context, tx, user, jobId, company);
-    const invoice = await liveInvoiceOfJob(tx, jobId);
-    const paid = invoice
-      ? ((await paidOf(tx, [invoice.id])).get(invoice.id)?.paidCents ?? 0)
-      : 0;
-    const blocked = blockOf(
-      invoice,
-      invoice ? Math.max(0, invoice.totalCents - paid) : 0,
-    );
+    const { invoice, blocked } = await billOf(context, tx, company, jobId);
     if (!invoice || blocked) {
       throw conflict(
         blocked ?? "This job has no invoice yet.",
@@ -197,7 +237,65 @@ export async function takeTechPayment(
   });
 }
 
-/** No payment on site: the invoice goes to the customer now. */
+/**
+ * The customer pays on their own phone: a link for the code on the
+ * technician's screen. The invoice waits another 30 minutes for it.
+ */
+export async function makeTechPayLink(
+  context: AppContext,
+  user: CurrentUser,
+  jobId: string,
+): Promise<{ url: string; heldUntil: Date | null }> {
+  if (!context.stripe) throw notFound("Online payment is not available.");
+  return context.db.transaction(async (tx) => {
+    const company = await loadCompany(tx, user.companyId);
+    await ownFinishedVisit(context, tx, user, jobId, company);
+    const { invoice, summary, blocked } = await billOf(
+      context,
+      tx,
+      company,
+      jobId,
+    );
+    if (!invoice || !summary || blocked) {
+      throw conflict(
+        blocked ?? "This job has no invoice yet.",
+        undefined,
+        "cannot_take",
+      );
+    }
+    if (!canPayOnline(context, summary.balanceCents)) {
+      throw conflict(
+        "This amount is too small to pay online.",
+        undefined,
+        "too_small",
+      );
+    }
+    const { status } = await lockInvoice(tx, company.id, invoice.id);
+    const heldUntil =
+      status === "draft"
+        ? new Date(context.now().getTime() + HOLD_MINUTES * 60_000)
+        : null;
+    if (heldUntil) {
+      await tx
+        .update(invoices)
+        .set({ heldUntil })
+        .where(eq(invoices.id, invoice.id));
+    }
+    return {
+      url: await createRecordLink(context, tx, {
+        companyId: company.id,
+        purpose: "invoice",
+        recordId: invoice.id,
+      }),
+      heldUntil,
+    };
+  });
+}
+
+/**
+ * No payment on site: the saved card is charged, or the invoice goes to the
+ * customer now.
+ */
 export async function skipTechPayment(
   context: AppContext,
   user: CurrentUser,

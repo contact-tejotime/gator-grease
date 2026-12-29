@@ -181,7 +181,10 @@ export const invoiceLines = pgTable(
   ],
 );
 
-/** Card means a card taken outside this system, on a reader or an app. */
+/**
+ * With the channel "online", card and bank transfer were paid through Stripe.
+ * On the other channels they were taken outside this system and typed in.
+ */
 export const paymentMethod = pgEnum("payment_method", [
   "cash",
   "check",
@@ -189,7 +192,11 @@ export const paymentMethod = pgEnum("payment_method", [
   "card",
 ]);
 
-export const paymentChannel = pgEnum("payment_channel", ["office", "on_site"]);
+export const paymentChannel = pgEnum("payment_channel", [
+  "office",
+  "on_site",
+  "online",
+]);
 
 export const payments = pgTable(
   "payments",
@@ -207,7 +214,7 @@ export const payments = pgTable(
     paidAt: moment("paid_at").notNull(),
     /** Keeps payments of the same moment in the order they were recorded. */
     sequence: serial("sequence").notNull(),
-    /** Empty until online payment is added. */
+    /** Who handled an online payment, "stripe", and its number there. */
     provider: text("provider"),
     providerReference: text("provider_reference"),
   },
@@ -223,6 +230,11 @@ export const payments = pgTable(
       foreignColumns: [users.companyId, users.id],
     }),
     index("payments_invoice_idx").on(table.invoiceId),
+    unique("payments_company_id_id_key").on(table.companyId, table.id),
+    // One payment at the provider is one payment here, however often it is told.
+    uniqueIndex("payments_provider_reference_key")
+      .on(table.provider, table.providerReference)
+      .where(sql`${table.providerReference} is not null`),
     index("payments_company_paid_idx").on(table.companyId, table.paidAt),
     check("payments_amount_positive", sql`${table.amountCents} > 0`),
   ],

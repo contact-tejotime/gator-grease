@@ -232,6 +232,7 @@ export type ReceivablesReport = {
     dueOn: string | null;
     state: PaymentState;
     stateText: string;
+    onItsWay: boolean;
     daysLate: number;
     age: Age;
     totalCents: number;

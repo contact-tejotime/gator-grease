@@ -447,6 +447,7 @@ export async function receivablesReport(
       dueOn: row.dueOn,
       state: row.state,
       stateText: row.stateText,
+      onItsWay: row.onItsWay,
       daysLate,
       age: ageOf(daysLate),
       totalCents: row.totalCents,

@@ -16,7 +16,7 @@ import { apiGet, getCurrentUser } from "@/lib/api";
 import { date, money, number } from "@/lib/format";
 import {
   reportPill,
-  STATE_TONE,
+  stateTone,
   type InvoiceList,
   type InvoiceView,
 } from "@/lib/invoices";
@@ -196,7 +196,7 @@ async function Invoices({ searchParams }: PageProps<"/invoices">) {
                       </span>
                     </td>
                     <td data-label="Payment">
-                      <Pill tone={STATE_TONE[row.state]}>{row.stateText}</Pill>
+                      <Pill tone={stateTone(row)}>{row.stateText}</Pill>
                     </td>
                     <td data-label="Service report">
                       <Pill tone={report.tone}>{report.label}</Pill>
@@ -209,9 +209,10 @@ async function Invoices({ searchParams }: PageProps<"/invoices">) {
         )}
       </div>
       <p className="muted">
-        Payments are recorded by hand: cash, check, bank transfer, or a card
-        taken on the company&apos;s own reader. When the balance reaches zero,
-        the service report is emailed once and the job diary records it.
+        A payment on the invoice link is recorded by itself. Cash, a check, a
+        bank transfer, or a card taken on the company&apos;s own reader is
+        recorded by hand. When the balance reaches zero, the service report is
+        emailed once and the job diary records it.
       </p>
     </>
   );

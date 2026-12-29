@@ -9,6 +9,10 @@ import {
   VoidInvoice,
 } from "@/components/invoices/InvoiceActions";
 import {
+  ChargeCard,
+  OnlinePayments,
+} from "@/components/invoices/OnlinePayments";
+import {
   EmptyState,
   Notice,
   PageHead,
@@ -19,9 +23,10 @@ import { apiGet } from "@/lib/api";
 import { date, dateTime, localDay, money, number, time } from "@/lib/format";
 import {
   CHANNEL_LABEL,
+  LEAST_ONLINE_CENTS,
   METHOD_LABEL,
   reportPill,
-  STATE_TONE,
+  stateTone,
   type InvoiceRecord,
 } from "@/lib/invoices";
 import type { PriceItem } from "@/lib/jobs";
@@ -56,7 +61,7 @@ async function InvoiceContent({
   const record = await apiGet<InvoiceRecord>(
     `/invoices/${encodeURIComponent(id)}`,
   );
-  const { invoice, customer, jobs, lines, payments, timeZone } = record;
+  const { invoice, customer, jobs, lines, payments, online, timeZone } = record;
   const draft = invoice.status === "draft";
   const open = ["due", "part_paid", "overdue"].includes(invoice.state);
   // A draft whose visit is under way still follows the job's price.
@@ -65,6 +70,8 @@ async function InvoiceContent({
     ? (await apiGet<{ items: PriceItem[] }>("/price-list")).items
     : [];
   const several = jobs.length > 1;
+  // While a payment is on its way, nobody is asked for the money again.
+  const canAsk = ((draft && ready) || open) && !invoice.onItsWay;
   const jobNumber = (jobId: string | null) =>
     jobs.find((job) => job.id === jobId)?.number;
   const report = reportPill(jobs, timeZone);
@@ -87,12 +94,23 @@ async function InvoiceContent({
         <a className="btn btn--secondary" href={routes.invoicePdf(invoice.id)}>
           {draft ? "Preview PDF" : "Download PDF"}
         </a>
-        {((draft && ready) || open) && (
-          <SendInvoice record={record} openNow={remind && open} />
+        {canAsk && <SendInvoice record={record} openNow={remind && open} />}
+        {online.savedCard?.coversVisits && (
+          <ChargeCard
+            record={record}
+            cardLabel={online.savedCard.label}
+            canCharge={canAsk && invoice.balanceCents >= LEAST_ONLINE_CENTS}
+          />
         )}
         {((draft && ready) || open) && <RecordPayment record={record} />}
       </PageHead>
 
+      {invoice.onItsWay && (
+        <Notice>
+          The payment is on its way. From a bank account it can take up to 4
+          business days. This page shows it by itself when it has arrived.
+        </Notice>
+      )}
       {draft && invoice.heldUntil && (
         <Notice>
           The technician is taking the payment on site. Without a payment the
@@ -123,7 +141,7 @@ async function InvoiceContent({
           <div className="card card--flush">
             <div className="card__header">
               <h2>Charges</h2>
-              <Pill tone={STATE_TONE[invoice.state]}>{invoice.stateText}</Pill>
+              <Pill tone={stateTone(invoice)}>{invoice.stateText}</Pill>
             </div>
             <table className="table table--cards">
               <thead>
@@ -223,7 +241,9 @@ async function InvoiceContent({
               <EmptyState title="No payment yet">
                 {invoice.state === "void"
                   ? "This invoice is void."
-                  : "Record a cash, check, bank transfer or card payment when it comes in. The technician can also take one on site."}
+                  : invoice.onItsWay
+                    ? "The online payment below is added here when it has arrived."
+                    : `${online.on ? "The customer can pay with the link in the invoice email. " : ""}Record a cash, check, bank transfer or card payment when it comes in. The technician can also take one on site.`}
               </EmptyState>
             ) : (
               <table className="table table--cards">
@@ -271,6 +291,8 @@ async function InvoiceContent({
               </table>
             )}
           </div>
+
+          {online.payments.length > 0 && <OnlinePayments record={record} />}
         </div>
 
         <div className="split__side stack">
@@ -295,6 +317,19 @@ async function InvoiceContent({
               <br />
               {invoice.terms}
             </p>
+            {online.savedCard && (
+              <p>
+                <span className="label">Saved card</span>
+                <br />
+                {online.savedCard.label}
+                {!online.savedCard.coversVisits && invoice.state !== "paid" && (
+                  <span className="subline">
+                    Saved after this visit, so it cannot pay this invoice. Send
+                    the invoice instead.
+                  </span>
+                )}
+              </p>
+            )}
             {invoice.sentAt && (
               <p>
                 <span className="label">Last sent</span>
@@ -344,11 +379,18 @@ async function InvoiceContent({
           {invoice.state !== "void" && (
             <div className="card stack">
               <h2>How the customer pays</h2>
+              {online.on && (
+                <p>
+                  Online, by card or from a bank account, with the link in the
+                  invoice email.
+                </p>
+              )}
               <p className="pre-line">
                 {record.paymentInstructions ??
                   "No payment instructions yet. Add them in Settings, and the invoice link shows them."}
               </p>
-              {invoice.paidCents === 0 && <VoidInvoice record={record} />}
+              {invoice.paidCents <= invoice.refundedCents &&
+                !invoice.onItsWay && <VoidInvoice record={record} />}
             </div>
           )}
         </div>

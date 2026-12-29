@@ -8,6 +8,7 @@ import { money, time } from "@/lib/format";
 import type { Delivery, TechPayment, TechPaymentAnswer } from "@/lib/invoices";
 import { routes } from "@/lib/routes";
 import { send, type ApiFailure } from "@/lib/send";
+import { PayCode } from "./PayCode";
 
 type Method = TechPayment["methods"][number];
 
@@ -41,8 +42,8 @@ function sentWords(sent: Delivery[], what: string): string {
 
 /**
  * Technician 4a. The customer pays on site: the technician records cash, a
- * check or a card payment taken on the company's reader. Nothing is charged
- * here.
+ * check or a card payment taken on the company's reader. Or the customer scans
+ * a code and pays on their own phone. No card is ever typed here.
  */
 export function TakePayment({
   view,
@@ -54,18 +55,50 @@ export function TakePayment({
   const router = useRouter();
   const { job, invoice } = view;
   const balance = invoice?.balanceCents ?? 0;
-  const [method, setMethod] = useState<Method | null>(null);
+  const [method, setMethod] = useState<Method | "phone" | null>(null);
   const [amount, setAmount] = useState(toText(balance));
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiFailure | null>(null);
-  const [done, setDone] = useState<{ text: string; paid: boolean } | null>(
+  const [done, setDone] = useState<{ title: string; text: string } | null>(
     null,
   );
+  /** The address in the code the customer scans. */
+  const [code, setCode] = useState<string | null>(null);
   const cents = toCents(amount);
+
+  async function showCode() {
+    setError(null);
+    setBusy(true);
+    const result = await send<{ url: string }>(
+      "POST",
+      `/tech/jobs/${job.id}/payment/link`,
+    );
+    setBusy(false);
+    if (result.ok) setCode(result.data.url);
+    else setError(result.error);
+  }
+
+  /** The customer has paid on their phone. */
+  function paidByPhone({ onItsWay }: NonNullable<TechPayment["invoice"]>) {
+    setCode(null);
+    setDone(
+      onItsWay
+        ? {
+            title: "Payment on its way",
+            text: "The customer paid from their bank account. The money takes up to 4 business days. There is nothing more to do here.",
+          }
+        : {
+            title: "Paid in full",
+            text: `The customer paid ${money(balance)} on their phone. The receipt and the service report go to ${view.sendsTo[0] ?? "the customer"}.`,
+          },
+    );
+    router.refresh();
+  }
 
   async function record() {
     setError(null);
+    if (method === "phone") return showCode();
     if (!method) {
       setError(note("Choose how the customer paid."));
       return;
@@ -95,7 +128,7 @@ export function TakePayment({
     }
     const paid = result.data.balanceCents === 0;
     setDone({
-      paid,
+      title: paid ? "Paid in full" : "Part payment recorded",
       text: paid
         ? sentWords(result.data.receipt, "the receipt and the service report")
         : `${money(result.data.balanceCents)} is still open. ${sentWords(result.data.invoiceSent, "the invoice for the rest")}`,
@@ -135,13 +168,32 @@ export function TakePayment({
         {header}
         <main className="mobile__body">
           <div className="card stack gap-6 card--success">
-            <b>{done.paid ? "Paid in full" : "Part payment recorded"}</b>
+            <b>{done.title}</b>
             <span>{done.text}</span>
           </div>
         </main>
         <footer className="mobile__footer">
           <Button href={routes.tech.done(job.id)} block>
             Done
+          </Button>
+        </footer>
+      </>
+    );
+  }
+
+  if (code) {
+    return (
+      <>
+        {header}
+        <PayCode
+          jobId={job.id}
+          url={code}
+          balanceCents={balance}
+          onPaid={paidByPhone}
+        />
+        <footer className="mobile__footer">
+          <Button variant="secondary" block onClick={() => setCode(null)}>
+            Another way to pay
           </Button>
         </footer>
       </>
@@ -201,15 +253,28 @@ export function TakePayment({
               {METHOD_LABEL[choice]}
             </CheckField>
           ))}
+          {view.payByPhone && (
+            <CheckField
+              radio
+              name="method"
+              value="phone"
+              checked={method === "phone"}
+              onChange={() => setMethod("phone")}
+            >
+              On their own phone, by card or bank. You show a code
+            </CheckField>
+          )}
         </fieldset>
-        <TextField
-          label="Amount received"
-          inputMode="decimal"
-          value={amount}
-          onChange={(event) => setAmount(event.target.value)}
-          hint="Less than the balance is a part payment: the invoice goes out for the rest."
-          error={error?.fields.amountCents}
-        />
+        {method !== "phone" && (
+          <TextField
+            label="Amount received"
+            inputMode="decimal"
+            value={amount}
+            onChange={(event) => setAmount(event.target.value)}
+            hint="Less than the balance is a part payment: the invoice goes out for the rest."
+            error={error?.fields.amountCents}
+          />
+        )}
         {method === "check" && (
           <TextField
             label="Check number"
@@ -238,8 +303,10 @@ export function TakePayment({
           </span>
         </div>
         <p className="muted" style={{ fontSize: 13 }}>
-          Not paying now? Skip this step. The invoice goes to the customer by
-          email and text
+          Not paying now? Skip this step.{" "}
+          {view.savedCard
+            ? `The saved card, ${view.savedCard}, is charged`
+            : "The invoice goes to the customer by email and text"}
           {invoice.heldUntil
             ? `, by itself at ${time(invoice.heldUntil, timeZone)} if you do nothing`
             : ""}
@@ -260,9 +327,13 @@ export function TakePayment({
           onClick={() => void record()}
           style={{ flex: 2, minHeight: 54, fontSize: 16 }}
         >
-          {busy
-            ? "Saving"
-            : `Record ${cents !== null && cents > 0 ? money(cents) : "payment"}`}
+          {method === "phone"
+            ? busy
+              ? "Making the code"
+              : "Show the code"
+            : busy
+              ? "Saving"
+              : `Record ${cents !== null && cents > 0 ? money(cents) : "payment"}`}
         </Button>
       </footer>
     </>

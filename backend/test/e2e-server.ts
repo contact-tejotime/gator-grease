@@ -2,12 +2,13 @@ import { rm } from "node:fs/promises";
 import { createDatabase } from "../src/db/client.ts";
 import { seed } from "../src/db/seed.ts";
 import { createLocalStorage } from "../src/storage/local.ts";
+import { servePayPages } from "./pay-pages.ts";
 import { resetTestDatabase } from "./reset-database.ts";
 
 /*
  * The API for the browser tests: the test database with fresh sample data, on
- * its own port. It never touches the development database and never sends an
- * email or a text.
+ * its own port. It never touches the development database, never sends an
+ * email or a text, and never calls Stripe.
  */
 const databaseUrl = await resetTestDatabase(process.env.TEST_DATABASE_URL);
 const UPLOAD_DIR = "./uploads/e2e";
@@ -28,6 +29,9 @@ Object.assign(process.env, {
   UPLOAD_DIR,
   SMTP_HOST: "",
   TWILIO_ACCOUNT_SID: "",
+  // Only switches online payment on: the stand-in below takes the place of Stripe.
+  STRIPE_SECRET_KEY: "sk_test_nothing",
+  STRIPE_WEBHOOK_SECRET: "",
   // MailCRM: one sample mailbox on a server that is not there, so nothing can go out.
   MAILCRM_COMPANY_ID: "",
   MAILCRM_MODE: "production",
@@ -45,4 +49,6 @@ Object.assign(process.env, {
 // MailCRM looks up who hosts a lead's mailbox. The tests don't wait for the network.
 const { setMxLookupForTests } = await import("../src/modules/mailcrm/mx.ts");
 setMxLookupForTests(() => Promise.resolve([]));
+const { setStripeForTests } = await import("../src/modules/online/stripe.ts");
+setStripeForTests(servePayPages(4199));
 await import("../src/server.ts");

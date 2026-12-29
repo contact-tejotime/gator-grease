@@ -85,6 +85,13 @@
       "when": 1798445728078,
       "tag": "0011_mailcrm",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798526490954,
+      "tag": "0012_online_payments",
+      "breakpoints": true
     }
   ]
 }

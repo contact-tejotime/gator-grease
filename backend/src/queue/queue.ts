@@ -2,8 +2,9 @@ import { sql } from "drizzle-orm";
 import { fromDrizzle, PgBoss } from "pg-boss";
 import type { Executor } from "../db/client.ts";
 import type { Logger } from "../lib/logger.ts";
+import type { StripeNews } from "../modules/online/stripe.ts";
 
-/** Work that runs after the request: add a name here, a handler in server.ts. */
+/** Work that runs after the request: add a name here, a handler in handlers.ts. */
 export type JobData = {
   "deliver-message": { messageId: string };
   "clean-up": Record<string, never>;
@@ -13,6 +14,15 @@ export type JobData = {
   "visit-reminders": Record<string, never>;
   /** Every minute: invoices "Take payment" held for more than 30 minutes. */
   "held-invoices": Record<string, never>;
+  /** A message from Stripe that passed the signature check. */
+  "stripe-news": { news: StripeNews };
+  /** Every 10 minutes: online payments Stripe has said nothing about. */
+  "check-online-payments": Record<string, never>;
+  /** The balance changed: pay pages that ask for the old one are closed. */
+  "close-pay-pages": { invoiceId: string };
+  "charge-saved-card": { onlinePaymentId: string };
+  /** A card the customer took back or replaced leaves Stripe too. */
+  "forget-card": { stripeCardId: string };
 };
 
 /** When the timed jobs run, in UTC. */
@@ -21,6 +31,7 @@ const SCHEDULES: Partial<Record<JobName, string>> = {
   "contract-visits": "0 6 * * *",
   "visit-reminders": "0 * * * *",
   "held-invoices": "* * * * *",
+  "check-online-payments": "*/10 * * * *",
 };
 export type JobName = keyof JobData;
 

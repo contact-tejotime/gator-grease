@@ -11,7 +11,7 @@ import {
   loadPickups,
   locations,
   manifests,
-  payments,
+  onlinePayments,
   quotes,
   serviceReports,
   truckLoads,
@@ -21,6 +21,7 @@ import { daysBetween, type DateString } from "../../lib/dates.ts";
 import { loadCompany, todayOf } from "../company/company.ts";
 import { summarizeContracts } from "../contracts/summary.ts";
 import { invoiceLabel } from "../invoices/rules.ts";
+import { paidOf, summarize } from "../invoices/summary.ts";
 import { gallonGap, loadLabel } from "../loads/rules.ts";
 import { totalsOf } from "../pricing/rules.ts";
 import {
@@ -37,6 +38,17 @@ import { unpaidInvoices } from "./figures.ts";
  */
 
 export type NeedsYouItem =
+  | {
+      kind: "online_payment_problem";
+      count: number;
+      /** The oldest one. */
+      payment: {
+        invoiceId: string;
+        label: string;
+        customer: string;
+        problem: string;
+      };
+    }
   | {
       kind: "invoice_overdue";
       count: number;
@@ -106,6 +118,42 @@ export type NeedsYouItem =
         sentAt: Date;
       };
     };
+
+/** Online payments a person must look at: paid twice, a dispute, a lost refund. */
+async function onlineProblems(
+  executor: Executor,
+  companyId: string,
+): Promise<NeedsYouItem | null> {
+  const rows = await executor
+    .select({
+      invoiceId: onlinePayments.invoiceId,
+      problem: onlinePayments.problem,
+      number: invoices.number,
+      customer: customers.name,
+    })
+    .from(onlinePayments)
+    .innerJoin(invoices, eq(invoices.id, onlinePayments.invoiceId))
+    .innerJoin(customers, eq(customers.id, invoices.customerId))
+    .where(
+      and(
+        eq(onlinePayments.companyId, companyId),
+        isNotNull(onlinePayments.problem),
+      ),
+    )
+    .orderBy(asc(onlinePayments.createdAt));
+  const first = rows[0];
+  if (!first?.problem) return null;
+  return {
+    kind: "online_payment_problem",
+    count: rows.length,
+    payment: {
+      invoiceId: first.invoiceId,
+      label: invoiceLabel(first.number),
+      customer: first.customer,
+      problem: first.problem,
+    },
+  };
+}
 
 async function overdueInvoices(
   executor: Executor,
@@ -262,11 +310,11 @@ async function loadsWithDifference(
 async function reportsHeld(
   executor: Executor,
   companyId: string,
+  today: DateString,
 ): Promise<NeedsYouItem | null> {
-  const rows = await executor
+  const waiting = await executor
     .select({
-      id: invoices.id,
-      number: invoices.number,
+      invoice: invoices,
       customer: customers.name,
       reports: sql<number>`count(*)::int`,
     })
@@ -283,16 +331,17 @@ async function reportsHeld(
       ),
     )
     .innerJoin(customers, eq(customers.id, invoices.customerId))
-    .where(
-      and(
-        eq(invoices.companyId, companyId),
-        eq(invoices.status, "sent"),
-        sql`(select coalesce(sum(${payments.amountCents}), 0) from ${payments}
-          where ${payments.invoiceId} = ${invoices.id}) >= ${invoices.totalCents}`,
-      ),
-    )
+    .where(and(eq(invoices.companyId, companyId), eq(invoices.status, "sent")))
     .groupBy(invoices.id, customers.name)
     .orderBy(asc(invoices.number));
+  const paid = await paidOf(
+    executor,
+    waiting.map((row) => row.invoice.id),
+  );
+  const rows = waiting.filter(
+    ({ invoice }) =>
+      summarize(invoice, paid.get(invoice.id), today).state === "paid",
+  );
   const first = rows[0];
   if (!first) return null;
   return {
@@ -300,8 +349,8 @@ async function reportsHeld(
     count: rows.reduce((sum, row) => sum + row.reports, 0),
     invoices: rows.length,
     invoice: {
-      id: first.id,
-      label: invoiceLabel(first.number),
+      id: first.invoice.id,
+      label: invoiceLabel(first.invoice.number),
       customer: first.customer,
     },
   };
@@ -379,11 +428,12 @@ export async function readNeedsYou(context: AppContext, companyId: string) {
   const company = await loadCompany(db, companyId);
   const today = todayOf(context, company);
   const items = await Promise.all([
+    onlineProblems(db, companyId),
     overdueInvoices(db, companyId, today),
     manifestsToSend(db, companyId, today),
     jobsToBook(db, companyId, today),
     loadsWithDifference(db, companyId),
-    reportsHeld(db, companyId),
+    reportsHeld(db, companyId, today),
     contractsRenewing(db, companyId, today),
     quotesWaiting(db, companyId),
   ]);

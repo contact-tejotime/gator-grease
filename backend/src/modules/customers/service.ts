@@ -7,6 +7,7 @@ import { customers, locations, traps } from "../../db/schema/index.ts";
 import type { CurrentUser } from "../../http/route.ts";
 import { conflict, notFound } from "../../lib/errors.ts";
 import { saveFile } from "../files/service.ts";
+import { cardView, savedCardOf } from "../online/summary.ts";
 import type { UploadedFile } from "../../http/upload.ts";
 
 export type Customer = typeof customers.$inferSelect;
@@ -112,8 +113,12 @@ export async function readCustomer(
     db,
     places.map((place) => place.id),
   );
+  const card = context.stripe
+    ? await savedCardOf(db, id, context.stripe.live)
+    : null;
   return {
     customer,
+    savedCard: card && cardView(card),
     locations: places.map((place) => ({
       ...place,
       traps: allTraps.filter((trap) => trap.locationId === place.id),

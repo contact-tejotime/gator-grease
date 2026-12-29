@@ -33,6 +33,10 @@ export default defineConfig({
       UPLOAD_DIR: "./uploads/test",
       SMTP_HOST: "",
       TWILIO_ACCOUNT_SID: "",
+      // Tests never pay with the key from .env: they have a stand-in.
+      DEMO_PAYMENTS: "off",
+      STRIPE_SECRET_KEY: "",
+      STRIPE_WEBHOOK_SECRET: "",
       // Never a real mailbox or key from .env in a test.
       MAILCRM_COMPANY_ID: "",
       MAILCRM_MODE: "production",

@@ -13,6 +13,8 @@ import { customerRoutes } from "./modules/customers/routes.ts";
 import { dashboardRoutes } from "./modules/dashboard/routes.ts";
 import { fileRoutes } from "./modules/files/routes.ts";
 import { invoiceRoutes } from "./modules/invoices/routes.ts";
+import { onlineRoutes } from "./modules/online/routes.ts";
+import { mountStripeWebhook } from "./modules/online/webhook.ts";
 import { portalRoutes } from "./modules/portal/routes.ts";
 import { jobRoutes } from "./modules/jobs/routes.ts";
 import { pricingRoutes } from "./modules/pricing/routes.ts";
@@ -42,6 +44,7 @@ export const routes: Route[] = [
   ...reportRoutes,
   ...loadRoutes,
   ...invoiceRoutes,
+  ...onlineRoutes,
   ...portalRoutes,
   ...dashboardRoutes,
 ];
@@ -91,6 +94,8 @@ export function createApp(
 
   // Before the JSON parser: MailCRM reads larger bodies, and only after its own login check.
   mountMailcrm(app, context, API_PREFIX);
+  // Also before it: Stripe signs the bytes, not what a parser makes of them.
+  mountStripeWebhook(app, context, API_PREFIX);
 
   app.use(express.json({ limit: "200kb" }));
   mountRoutes(app, context, API_PREFIX, routeList);

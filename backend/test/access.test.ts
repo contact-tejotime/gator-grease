@@ -77,6 +77,7 @@ describe("route rules", () => {
       "link post /public/invoices/:token/pay",
       "link get /public/invoices/:token/pdf",
       "link get /public/invoices/:token/report",
+      "link post /public/invoices/:token/checkout",
       "link get /auth/view-as/:token",
     ]);
   });
@@ -267,6 +268,15 @@ describe("route rules", () => {
         "post /tech/jobs/:id/payment",
         "post /tech/jobs/:id/payment/skip",
       ].map((name) => `${name}: technician`),
+      // Online payments. A customer may take back their own saved card.
+      "post /tech/jobs/:id/payment/link: technician",
+      ...[
+        "post /invoices/:id/charge-card",
+        "post /invoices/:id/refunds",
+        "post /online-payments/:id/close-problem",
+        "delete /customers/:id/saved-card",
+      ].map((name) => `${name}: admin`),
+      "delete /portal/saved-card: customer",
       // The portal: the customer's own records. The office handles requests.
       ...[
         "get /portal/overview",

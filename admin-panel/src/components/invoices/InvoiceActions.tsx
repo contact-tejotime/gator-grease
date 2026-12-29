@@ -203,6 +203,13 @@ export function RecordPayment({ record }: { record: InvoiceRecord }) {
                     with today&apos;s date.
                   </Notice>
                 )}
+                {invoice.onItsWay && (
+                  <Notice>
+                    An online payment for this invoice is on its way already. If
+                    you record another one, the money that comes in too much
+                    must go back to the customer.
+                  </Notice>
+                )}
                 <TextField
                   label="Amount in dollars"
                   name="amountCents"

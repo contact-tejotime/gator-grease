@@ -9,6 +9,7 @@ import {
   jobLines,
   jobs,
   locations,
+  onlinePayments,
   payments,
   serviceReports,
   users,
@@ -37,6 +38,7 @@ import { writeDiary, type Author } from "../jobs/diary.ts";
 import type { Delivery } from "../jobs/notify.ts";
 import { lineSteps, type Job } from "../jobs/service.ts";
 import { createRecordLink } from "../links/service.ts";
+import { onlineOfInvoice, savedCardForInvoice } from "../online/summary.ts";
 import { totalsOf } from "../pricing/rules.ts";
 import { completionSteps, reportPdfIn } from "../reports/service.ts";
 import { startSteps } from "../scheduling/tech.ts";
@@ -44,15 +46,18 @@ import {
   dueOnOf,
   HOLD_MINUTES,
   invoiceLabel,
+  LEAST_ONLINE_CENTS,
   METHOD_WORDS,
   termsWords,
   type PaymentMethod,
   type PaymentState,
 } from "./rules.ts";
 import {
+  givenBackCents,
   liveInvoiceOfJob,
   paidOf,
   summarize,
+  takenBackCents,
   type InvoiceSummary,
 } from "./summary.ts";
 
@@ -68,7 +73,7 @@ const authorId = (author: Author) => ("id" in author ? author.id : null);
 
 /* ---------- Reading the parts ---------- */
 
-async function lockInvoice(
+export async function lockInvoice(
   tx: Transaction,
   companyId: string,
   id: string,
@@ -213,7 +218,7 @@ async function rebuildFromJobs(
 }
 
 /** Writes the same diary line on every job of the invoice. */
-async function noteOnJobs(
+export async function noteOnJobs(
   context: AppContext,
   executor: Executor,
   invoice: Invoice,
@@ -307,9 +312,32 @@ export async function ensureJobInvoice(
   return stored;
 }
 
+/**
+ * What the customer owes has changed: a pay page that is still open asks for
+ * the old amount, so it is closed.
+ */
+async function closePayPages(
+  context: AppContext,
+  tx: Transaction,
+  invoiceId: string,
+): Promise<void> {
+  if (!context.stripe) return;
+  const [open] = await tx
+    .select({ id: onlinePayments.id })
+    .from(onlinePayments)
+    .where(
+      and(
+        eq(onlinePayments.invoiceId, invoiceId),
+        eq(onlinePayments.status, "open"),
+      ),
+    )
+    .limit(1);
+  if (open) await context.queue.send(tx, "close-pay-pages", { invoiceId });
+}
+
 /** While the invoice is a draft, it follows the prices of the job. */
 export async function followJobLines(
-  _context: AppContext,
+  context: AppContext,
   tx: Transaction,
   input: { job: Job },
 ): Promise<void> {
@@ -320,6 +348,7 @@ export async function followJobLines(
     jobId: input.job.id,
     lines: await jobLinesOf(tx, input.job.id),
   });
+  await closePayPages(context, tx, invoice.id);
 }
 
 /* ---------- Issuing and sending ---------- */
@@ -328,7 +357,7 @@ export async function followJobLines(
  * A draft becomes an invoice the customer may see and pay: it gets its date
  * and due date. Sending, a payment on site and the office all issue it.
  */
-async function issue(
+export async function issue(
   context: AppContext,
   tx: Transaction,
   invoice: Invoice,
@@ -389,7 +418,7 @@ export async function recipientsOf(executor: Executor, invoice: Invoice) {
 }
 
 /** "Bayside Grill, service on 23 Dec 2026". */
-function whatOf(list: InvoiceJob[], timeZone: string): string {
+export function whatOf(list: InvoiceJob[], timeZone: string): string {
   if (list.length === 1 && list[0]) {
     const job = list[0];
     return job.closedAt
@@ -401,7 +430,7 @@ function whatOf(list: InvoiceJob[], timeZone: string): string {
 }
 
 /** Sends messages once and notes them on every job of the invoice. */
-async function tellAboutInvoice(
+export async function tellAboutInvoice(
   context: AppContext,
   tx: Transaction,
   input: {
@@ -454,7 +483,7 @@ async function storeInvoicePdf(
   company: Company,
   invoice: Invoice,
 ): Promise<string> {
-  const document = await documentOf(tx, company, invoice);
+  const document = await documentOf(context, tx, company, invoice);
   const saved = await saveFile(context, tx, {
     companyId: invoice.companyId,
     uploadedBy: null,
@@ -467,6 +496,22 @@ async function storeInvoicePdf(
     .set({ pdfFileId: saved.id })
     .where(eq(invoices.id, invoice.id));
   return saved.id;
+}
+
+/** Whether the customer can pay this balance on the link. */
+export const canPayOnline = (
+  context: Pick<AppContext, "stripe">,
+  balanceCents: number,
+) => context.stripe !== null && balanceCents >= LEAST_ONLINE_CENTS;
+
+/** Asking for money that is already on its way would only confuse. */
+function refuseOnItsWay(summary: InvoiceSummary): void {
+  if (!summary.onItsWay) return;
+  throw conflict(
+    "A payment for this invoice is on its way. Wait until it has arrived.",
+    undefined,
+    "on_its_way",
+  );
 }
 
 /**
@@ -482,6 +527,8 @@ async function deliver(
     author: Author;
     to: { emails: string[]; mobile: string | null };
     reminder: boolean;
+    /** An online payment that did not go through, as a sentence. */
+    failed?: string;
   },
 ): Promise<{ url: string; sent: Delivery[]; invoice: Invoice }> {
   const { company, author } = input;
@@ -517,6 +564,8 @@ async function deliver(
       url,
       reminder: input.reminder,
       reportHeld: company.holdReportUntilPaid,
+      payOnline: canPayOnline(context, balance),
+      failed: input.failed ?? null,
     }),
     emails: input.to.emails,
     mobile: input.to.mobile,
@@ -549,11 +598,13 @@ export async function sendInvoice(
       throw conflict("This invoice is void.", undefined, "invoice_void");
     }
     const company = await loadCompany(tx, user.companyId);
-    const paid = (await paidOf(tx, [invoice.id])).get(invoice.id);
-    if (
-      invoice.status === "sent" &&
-      (paid?.paidCents ?? 0) >= invoice.totalCents
-    ) {
+    const summary = summarize(
+      invoice,
+      (await paidOf(tx, [invoice.id])).get(invoice.id),
+      todayOf(context, company),
+    );
+    refuseOnItsWay(summary);
+    if (summary.state === "paid") {
       throw conflict(
         "This invoice is paid. Send the service report again instead.",
         undefined,
@@ -588,11 +639,13 @@ export async function remindInvoice(
   return context.db.transaction(async (tx) => {
     const invoice = await lockInvoice(tx, user.companyId, id);
     const company = await loadCompany(tx, user.companyId);
-    const state = summarize(
+    const summary = summarize(
       invoice,
       (await paidOf(tx, [invoice.id])).get(invoice.id),
       todayOf(context, company),
-    ).state;
+    );
+    const { state } = summary;
+    refuseOnItsWay(summary);
     if (state === "draft") {
       throw conflict("Send the invoice first.", undefined, "not_sent");
     }
@@ -619,11 +672,17 @@ export async function remindInvoice(
   });
 }
 
-/** The automatic send: to the usual addresses, when the rule is on. */
-async function sendNow(
+/** The automatic send: to the usual addresses. */
+export async function sendNow(
   context: AppContext,
   tx: Transaction,
-  input: { company: Company; invoice: Invoice; author: Author },
+  input: {
+    company: Company;
+    invoice: Invoice;
+    author: Author;
+    /** An online payment that did not go through, as a sentence. */
+    failed?: string;
+  },
 ): Promise<Delivery[]> {
   const { company, invoice, author } = input;
   const label = invoiceLabel(invoice.number);
@@ -650,8 +709,32 @@ async function sendNow(
     author,
     to,
     reminder: false,
+    failed: input.failed,
   });
   return sent;
+}
+
+/**
+ * Charges the card the customer saved, in place of sending the invoice.
+ * Answers false when there is no card to charge.
+ */
+type ChargeStep = (
+  context: AppContext,
+  tx: Transaction,
+  input: { company: Company; invoice: Invoice; author: Author },
+) => Promise<boolean>;
+export const chargeSteps: ChargeStep[] = [];
+
+/** The visit is done and nobody paid on site: the card, or else the invoice. */
+async function chargeOrSend(
+  context: AppContext,
+  tx: Transaction,
+  input: { company: Company; invoice: Invoice; author: Author },
+): Promise<Delivery[]> {
+  for (const step of chargeSteps) {
+    if (await step(context, tx, input)) return [];
+  }
+  return sendNow(context, tx, input);
 }
 
 /* ---------- Completing a job ---------- */
@@ -727,7 +810,7 @@ async function invoiceTheVisit(
     });
     return;
   }
-  await sendNow(context, tx, { company, invoice, author });
+  await chargeOrSend(context, tx, { company, invoice, author });
 }
 
 /**
@@ -842,7 +925,7 @@ export async function sendHeldInvoices(context: AppContext): Promise<number> {
         .where(eq(invoices.id, id));
       const company = await loadCompany(tx, companyId);
       if (!company.sendInvoiceOnCompletion) return;
-      await sendNow(context, tx, {
+      await chargeOrSend(context, tx, {
         company,
         invoice: { ...invoice, heldUntil: null },
         author: { name: "System" },
@@ -874,7 +957,7 @@ export async function releaseHold(
     });
     return [];
   }
-  return sendNow(context, tx, {
+  return chargeOrSend(context, tx, {
     company,
     invoice: { ...invoice, heldUntil: null },
     author,
@@ -909,8 +992,15 @@ export type PaymentInput = {
   note: string | null;
   /** The day the money came in. Empty means now. */
   paidOn?: DateString | null;
-  /** Who handled an online payment. */
+  /** Who handled an online payment, and its number there. */
   provider?: string;
+  providerReference?: string;
+};
+
+const CHANNEL_WORDS = {
+  office: "Payment recorded",
+  on_site: "Paid on site",
+  online: "Paid online",
 };
 
 /**
@@ -924,10 +1014,15 @@ export async function takePayment(
     company: Company;
     invoice: Invoice;
     author: Author;
-    channel: "office" | "on_site";
+    channel: keyof typeof CHANNEL_WORDS;
     payment: PaymentInput;
   },
-): Promise<{ invoice: Invoice; balanceCents: number; reports: Released }> {
+): Promise<{
+  invoice: Invoice;
+  paymentId: string;
+  balanceCents: number;
+  reports: Released;
+}> {
   const { company, author, payment } = input;
   let invoice = await lockInvoice(tx, company.id, input.invoice.id);
   if (invoice.status === "void") {
@@ -955,26 +1050,32 @@ export async function takePayment(
     payment.paidOn && payment.paidOn !== today
       ? zonedMoment(payment.paidOn, "12:00", company.timeZone)
       : context.now();
-  await tx.insert(payments).values({
-    companyId: company.id,
-    invoiceId: invoice.id,
-    amountCents: payment.amountCents,
-    method: payment.method,
-    channel: input.channel,
-    reference: payment.reference,
-    note: payment.note,
-    provider: payment.provider,
-    takenBy: authorId(author),
-    paidAt,
-    createdAt: context.now(),
-  });
+  const [stored] = await tx
+    .insert(payments)
+    .values({
+      companyId: company.id,
+      invoiceId: invoice.id,
+      amountCents: payment.amountCents,
+      method: payment.method,
+      channel: input.channel,
+      reference: payment.reference,
+      note: payment.note,
+      provider: payment.provider,
+      providerReference: payment.providerReference,
+      takenBy: authorId(author),
+      paidAt,
+      createdAt: context.now(),
+    })
+    .returning({ id: payments.id });
+  if (!stored) throw new Error("The payment was not saved.");
   const left = balance - payment.amountCents;
   const label = invoiceLabel(invoice.number);
   await noteOnJobs(context, tx, invoice, {
     kind: "status",
     author,
-    text: `${input.channel === "on_site" ? "Paid on site" : "Payment recorded"}: ${moneyLabel(payment.amountCents)} by ${METHOD_WORDS[payment.method]}${payment.reference ? `, ${payment.reference}` : ""}, invoice ${label}. ${left === 0 ? "Paid in full." : `${moneyLabel(left)} still due.`}`,
+    text: `${CHANNEL_WORDS[input.channel]}: ${moneyLabel(payment.amountCents)} by ${METHOD_WORDS[payment.method]}${payment.reference ? `, ${payment.reference}` : ""}, invoice ${label}. ${left === 0 ? "Paid in full." : `${moneyLabel(left)} still due.`}`,
   });
+  await closePayPages(context, tx, invoice.id);
   const reports =
     left === 0
       ? await settle(context, tx, {
@@ -983,9 +1084,10 @@ export async function takePayment(
           author,
           amountCents: payment.amountCents,
           method: payment.method,
+          with: input.channel === "online" ? payment.reference : null,
         })
       : { released: 0, sent: [] };
-  return { invoice, balanceCents: left, reports };
+  return { invoice, paymentId: stored.id, balanceCents: left, reports };
 }
 
 export async function recordPayment(
@@ -1055,6 +1157,8 @@ async function settle(
     author: Author;
     amountCents: number;
     method: PaymentMethod;
+    /** "Visa ending 4242", when it was paid online. */
+    with?: string | null;
     again?: boolean;
   },
 ): Promise<Released> {
@@ -1108,7 +1212,7 @@ async function settle(
       how:
         input.method === "cash"
           ? "in cash"
-          : `by ${METHOD_WORDS[input.method]}`,
+          : `by ${METHOD_WORDS[input.method]}${input.with ? ` (${input.with})` : ""}`,
       reports: files.length,
       url,
       again: input.again ?? false,
@@ -1179,7 +1283,15 @@ export async function voidInvoice(
       );
     }
     const paid = (await paidOf(tx, [invoice.id])).get(invoice.id);
-    if (paid && paid.paidCents > 0) {
+    if (paid && paid.pendingCents > 0) {
+      throw conflict(
+        "A payment for this invoice is on its way, so it cannot be voided now.",
+        undefined,
+        "on_its_way",
+      );
+    }
+    // Money that was given back does not hold the invoice.
+    if (paid && paid.paidCents > paid.refundedCents) {
       throw conflict(
         "Payments are recorded on this invoice, so it cannot be voided.",
         undefined,
@@ -1201,6 +1313,7 @@ export async function voidInvoice(
       .update(invoiceJobs)
       .set({ live: false })
       .where(eq(invoiceJobs.invoiceId, invoice.id));
+    await closePayPages(context, tx, invoice.id);
     await noteOnJobs(
       context,
       tx,
@@ -1372,6 +1485,7 @@ export async function updateInvoice(
         });
       }
       await storeLines(tx, invoice, input.lines);
+      await closePayPages(context, tx, invoice.id);
     }
     if (input.note !== undefined) {
       await tx
@@ -1442,9 +1556,10 @@ export async function listInvoices(
   const month = today.slice(0, 7);
   const [paidThisMonth] = await db
     .select({
-      cents: sql<number>`coalesce(sum(${payments.amountCents}), 0)::int`,
+      cents: sql<number>`coalesce(sum(${payments.amountCents} - ${takenBackCents} - ${givenBackCents}), 0)::int`,
     })
     .from(payments)
+    .leftJoin(onlinePayments, eq(onlinePayments.paymentId, payments.id))
     .where(
       and(
         eq(payments.companyId, companyId),
@@ -1600,6 +1715,17 @@ export async function readInvoice(
     })),
     lines,
     payments: received,
+    online: {
+      on: context.stripe !== null,
+      payments: await onlineOfInvoice(db, invoice.id),
+      savedCard: context.stripe
+        ? await savedCardForInvoice(context, db, {
+            customerId: invoice.customerId,
+            live: context.stripe.live,
+            visits: list,
+          })
+        : null,
+    },
     recipients: await recipientsOf(db, invoice),
     paymentInstructions: company.paymentInstructions,
   };
@@ -1609,6 +1735,7 @@ export type InvoiceRecord = Awaited<ReturnType<typeof readInvoice>>;
 
 /** What the PDF prints. */
 export async function documentOf(
+  context: Pick<AppContext, "stripe">,
   executor: Executor,
   company: Company,
   invoice: Invoice,
@@ -1625,7 +1752,9 @@ export async function documentOf(
     .from(payments)
     .where(eq(payments.invoiceId, invoice.id))
     .orderBy(asc(payments.paidAt), asc(payments.sequence));
-  const paidCents = received.reduce((sum, row) => sum + row.amountCents, 0);
+  const paid = (await paidOf(executor, [invoice.id])).get(invoice.id);
+  const paidCents = paid?.paidCents ?? 0;
+  const balanceCents = Math.max(0, invoice.totalCents - paidCents);
   const billing = [
     customer.billingName && customer.billingName !== customer.name
       ? `${customer.name}, ${customer.billingName}`
@@ -1665,7 +1794,9 @@ export async function documentOf(
     taxCents: invoice.taxCents,
     totalCents: invoice.totalCents,
     paidCents,
-    balanceCents: Math.max(0, invoice.totalCents - paidCents),
+    refundedCents: paid?.refundedCents ?? 0,
+    balanceCents,
+    payOnline: canPayOnline(context, balanceCents),
     payments: received.map((row) => ({
       paidOn: localDate(row.paidAt, company.timeZone),
       method: row.method,
@@ -1684,7 +1815,7 @@ export async function readInvoicePdf(
 ): Promise<{ name: string; type: "application/pdf"; data: Buffer }> {
   const invoice = await requireInvoice(context.db, companyId, id);
   const company = await loadCompany(context.db, companyId);
-  const document = await documentOf(context.db, company, invoice);
+  const document = await documentOf(context, context.db, company, invoice);
   return {
     name: `Invoice ${document.label}.pdf`,
     type: "application/pdf",

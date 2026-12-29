@@ -58,6 +58,8 @@ export const companies = pgTable("companies", {
   sendInvoiceOnCompletion: boolean("send_invoice_on_completion")
     .notNull()
     .default(true),
+  /** A visit is completed: the card the customer saved is charged. */
+  chargeSavedCards: boolean("charge_saved_cards").notNull().default(true),
   textTechnicianOnBooking: boolean("text_technician_on_booking")
     .notNull()
     .default(true),

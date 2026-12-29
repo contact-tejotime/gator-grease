@@ -36,7 +36,7 @@ import {
   plural,
   wholeMoney,
 } from "@/lib/format";
-import { STATE_TONE } from "@/lib/invoices";
+import { stateTone } from "@/lib/invoices";
 import { one } from "@/lib/query";
 import { routes } from "@/lib/routes";
 
@@ -260,7 +260,7 @@ function OwedCard({ board }: { board: Dashboard }) {
           <Link href={routes.invoice(invoice.id)}>
             {invoice.customer}, {invoice.label}
           </Link>
-          <Pill tone={STATE_TONE[invoice.state]}>{invoice.stateText}</Pill>
+          <Pill tone={stateTone(invoice)}>{invoice.stateText}</Pill>
           <b>{money(invoice.balanceCents)}</b>
         </div>
       ))}

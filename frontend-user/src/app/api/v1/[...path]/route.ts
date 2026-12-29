@@ -19,6 +19,8 @@ const TO_BACKEND = [
 /** MailCRM's API for scripts (docs/mailcrm.md) logs in with a key in a header, not a cookie. */
 const KEY_API = "/api/v1/mailcrm-api/";
 const KEY_HEADERS = ["authorization", "x-api-key", "mcp-protocol-version"];
+/** Stripe signs its messages about payments. Only they carry this header. */
+const STRIPE_WEBHOOK = "/api/v1/public/stripe/webhook";
 const TO_BROWSER = [
   "cache-control",
   "content-disposition",
@@ -50,8 +52,13 @@ async function forward(request: NextRequest): Promise<Response> {
   }
 
   const headers = new Headers({ "x-gg-site": SITE });
-  const withKey = request.nextUrl.pathname.startsWith(KEY_API);
-  for (const name of withKey ? [...TO_BACKEND, ...KEY_HEADERS] : TO_BACKEND) {
+  const { pathname } = request.nextUrl;
+  const more = pathname.startsWith(KEY_API)
+    ? KEY_HEADERS
+    : pathname === STRIPE_WEBHOOK
+      ? ["stripe-signature"]
+      : [];
+  for (const name of [...TO_BACKEND, ...more]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }

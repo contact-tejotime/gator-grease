@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ArchiveCustomer } from "@/components/customers/ArchiveCustomer";
 import { PortalAccess } from "@/components/customers/PortalAccess";
+import { SavedCard } from "@/components/customers/SavedCard";
 import { ViewPortal } from "@/components/customers/ViewPortal";
 import {
   Button,
@@ -14,7 +15,7 @@ import {
   Tab,
   Tabs,
 } from "@/components/ui";
-import { apiGet } from "@/lib/api";
+import { apiGet, getCurrentUser } from "@/lib/api";
 import {
   addressLine,
   termsLabel,
@@ -43,7 +44,8 @@ export default function CustomerPage(props: Props) {
 async function CustomerContent({ params, searchParams }: Props) {
   const { id } = await params;
   const tab = one((await searchParams).tab) ?? "overview";
-  const [record, { users }] = await Promise.all([
+  const [user, record, { users }] = await Promise.all([
+    getCurrentUser(),
     apiGet<CustomerRecord>(`/customers/${id}`),
     apiGet<{ users: PortalUser[] }>(`/customers/${id}/portal-users`),
   ]);
@@ -87,13 +89,18 @@ async function CustomerContent({ params, searchParams }: Props) {
       {tab === "portal" ? (
         <PortalAccess customerId={id} users={users} />
       ) : (
-        <Overview {...record} />
+        <Overview {...record} timeZone={user.company.timeZone} />
       )}
     </>
   );
 }
 
-function Overview({ customer, locations }: CustomerRecord) {
+function Overview({
+  customer,
+  savedCard,
+  locations,
+  timeZone,
+}: CustomerRecord & { timeZone: string }) {
   const billing = [
     customer.billingAddress,
     customer.billingCity &&
@@ -144,6 +151,13 @@ function Overview({ customer, locations }: CustomerRecord) {
             go to this one address. A location can add its own copy.
           </p>
         </div>
+        {savedCard && (
+          <SavedCard
+            customerId={customer.id}
+            card={savedCard}
+            timeZone={timeZone}
+          />
+        )}
         {customer.notes && (
           <div className="card stack">
             <span className="label">Notes for the office</span>

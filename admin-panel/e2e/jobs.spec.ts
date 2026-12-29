@@ -143,6 +143,24 @@ test("a new job lists every customer, and one without a location gets it first",
   await expect(title(page)).toContainText("Draft");
 });
 
+test("a second new job can be started without a reload", async ({ page }) => {
+  const newJob = page.locator(".topbar").getByRole("link", { name: "New job" });
+  const place = page.getByRole("button", { name: /Tiki Hut/ });
+  const draft = /\/jobs\/[0-9a-f-]{36}$/;
+  await page.goto("/jobs/new");
+  await place.click();
+  await expect(page).toHaveURL(draft);
+  const first = page.url();
+
+  // Next.js kept the list from before: it must not still be locked.
+  await newJob.click();
+  await expect(page).toHaveURL(/\/jobs\/new$/);
+  await expect(place).toBeEnabled();
+  await place.click();
+  await expect(page).toHaveURL(draft);
+  expect(page.url()).not.toBe(first);
+});
+
 test("the job card: price, note, document, message and cancel", async ({
   page,
 }) => {

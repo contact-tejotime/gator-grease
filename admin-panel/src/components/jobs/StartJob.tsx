@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { TrapFields } from "@/components/customers/TrapFields";
 import {
   ApiForm,
@@ -38,6 +38,10 @@ export function StartJob({
   const [mode, setMode] = useState<"find" | "new">("find");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Next.js keeps this page, hidden, after the draft opens. Without this the
+  // list would still be locked for the next new job.
+  useLayoutEffect(() => () => setBusy(false), []);
 
   async function start(locationId: string) {
     setBusy(true);

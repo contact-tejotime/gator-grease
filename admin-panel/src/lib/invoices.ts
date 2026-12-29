@@ -1,5 +1,5 @@
 import type { Tone } from "@/components/ui";
-import { date, localDay } from "@/lib/format";
+import { date, localDay, money } from "@/lib/format";
 
 /* Invoices and payments, as the API returns them. */
 
@@ -8,7 +8,7 @@ export type PaymentState =
 export type PaymentMethod = "cash" | "check" | "bank_transfer" | "card";
 export type ReportState = "none" | "in_progress" | "held" | "sent";
 
-export const STATE_TONE: Record<PaymentState, Tone> = {
+const STATE_TONE: Record<PaymentState, Tone> = {
   draft: "neutral",
   void: "neutral",
   paid: "green",
@@ -17,6 +17,11 @@ export const STATE_TONE: Record<PaymentState, Tone> = {
   due: "amber",
 };
 
+/** The color of an invoice. Blue: its payment is on the way. */
+export const stateTone = (
+  invoice: Pick<InvoiceSummary, "state" | "onItsWay">,
+): Tone => (invoice.onItsWay ? "blue" : STATE_TONE[invoice.state]);
+
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
   cash: "Cash",
   check: "Check",
@@ -24,7 +29,11 @@ export const METHOD_LABEL: Record<PaymentMethod, string> = {
   card: "Card",
 };
 
-export const CHANNEL_LABEL = { office: "Office", on_site: "On site" } as const;
+export const CHANNEL_LABEL = {
+  office: "Office",
+  on_site: "On site",
+  online: "Online",
+} as const;
 
 export type InvoiceSummary = {
   id: string;
@@ -35,7 +44,11 @@ export type InvoiceSummary = {
   stateText: string;
   totalCents: number;
   paidCents: number;
+  /** Given back after it was paid. It is not owed again. */
+  refundedCents: number;
   balanceCents: number;
+  /** A payment for the whole balance is on its way. */
+  onItsWay: boolean;
   issuedOn: string | null;
   dueOn: string | null;
   sentAt: string | null;
@@ -79,6 +92,84 @@ export type InvoiceLine = {
   quantity: number;
   unitPriceCents: number;
 };
+
+export type OnlineRefund = {
+  id: string;
+  createdAt: string;
+  /** asked: Stripe has not answered yet. */
+  status: "asked" | "pending" | "done" | "failed";
+  amountCents: number;
+  /** Null when it was made on Stripe's own site. */
+  reason: string | null;
+  madeBy: string | null;
+};
+
+export type OnlinePayment = {
+  id: string;
+  createdAt: string;
+  /** The payment on the invoice, once the money is there. */
+  paymentId: string | null;
+  kind: "checkout" | "saved_card";
+  status: "processing" | "paid" | "failed";
+  /** False: a test, no real money moved. */
+  live: boolean;
+  amountCents: number;
+  method: "card" | "bank_transfer" | null;
+  /** "Visa ending 4242" */
+  label: string | null;
+  /** Why it failed. */
+  reason: string | null;
+  /** What a person must look at. */
+  problem: string | null;
+  /** The customer's bank asks for the money back. */
+  dispute: "open" | "won" | "lost" | null;
+  disputedCents: number;
+  refundedCents: number;
+  refundableCents: number;
+  refunds: OnlineRefund[];
+};
+
+/** Stripe takes no payment below this. */
+export const LEAST_ONLINE_CENTS = 50;
+
+/** Where an online payment stands. */
+export function onlinePill(payment: OnlinePayment): {
+  label: string;
+  tone: Tone;
+} {
+  if (payment.status === "processing") {
+    return { label: "On its way", tone: "blue" };
+  }
+  if (payment.status === "failed") return { label: "Failed", tone: "red" };
+  if (payment.dispute === "open") return { label: "Disputed", tone: "red" };
+  if (payment.dispute === "lost") {
+    return { label: "Taken back by the bank", tone: "red" };
+  }
+  if (payment.refundedCents >= payment.amountCents) {
+    return { label: "Refunded", tone: "neutral" };
+  }
+  return payment.refundedCents > 0
+    ? { label: "Partly refunded", tone: "green" }
+    : { label: "Paid", tone: "green" };
+}
+
+/** "$50.00 given back on 24 Dec 2026 by Dana: wrong price." */
+export function refundWords(refund: OnlineRefund, timeZone: string): string {
+  const amount = money(refund.amountCents);
+  const on = date(localDay(refund.createdAt, timeZone));
+  const who = refund.madeBy ? ` by ${refund.madeBy}` : " on Stripe's site";
+  const why = refund.reason ? `: ${refund.reason}` : "";
+  switch (refund.status) {
+    case "asked":
+      return `Refund of ${amount} on ${on}${who} waits for Stripe's answer${why}`;
+    case "pending":
+      return `Refund of ${amount} on ${on}${who} is on its way${why}`;
+    case "done":
+      return `${amount} given back on ${on}${who}${why}`;
+    case "failed":
+      return `Refund of ${amount} on ${on}${who} did not go through${why}`;
+  }
+}
 
 export type InvoiceRecord = {
   today: string;
@@ -130,6 +221,17 @@ export type InvoiceRecord = {
     paidAt: string;
     takenBy: string | null;
   }[];
+  online: {
+    /** Customers can pay on the invoice link. */
+    on: boolean;
+    payments: OnlinePayment[];
+    savedCard: {
+      label: string;
+      expiry: string | null;
+      /** False: a visit on this invoice was before the customer agreed. */
+      coversVisits: boolean;
+    } | null;
+  };
   recipients: { name: string; emails: string[]; mobile: string | null };
   paymentInstructions: string | null;
 };

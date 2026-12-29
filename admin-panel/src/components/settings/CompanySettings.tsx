@@ -12,6 +12,7 @@ import {
   Pill,
   TextAreaField,
   TextField,
+  type Tone,
 } from "@/components/ui";
 import { upload } from "@/lib/upload";
 
@@ -39,9 +40,38 @@ export type CompanyDetails = {
   sendInvoiceOnCompletion: boolean;
   textTechnicianOnBooking: boolean;
   technicianSeesPrices: boolean;
+  chargeSavedCards: boolean;
   emailOn: boolean;
   textsOn: boolean;
+  onlinePayments: keyof typeof ONLINE;
 };
+
+/** Paying on the invoice link, through Stripe. */
+const ONLINE = {
+  off: {
+    label: "Off",
+    tone: "neutral",
+    text: "Customers cannot pay on the invoice link. It is switched on with a key from Stripe on the server.",
+  },
+  test: {
+    label: "Test mode",
+    tone: "amber",
+    text: "The invoice link takes only test cards. No real money moves.",
+  },
+  on: {
+    label: "On",
+    tone: "green",
+    text: "Customers pay on the invoice link, by card or from a bank account.",
+  },
+  refused: {
+    label: "Not working",
+    tone: "red",
+    text: "Stripe refuses the key on the server, so nobody can pay online. Put a new key from Stripe there.",
+  },
+} as const satisfies Record<
+  string,
+  { label: string; tone: Tone; text: string }
+>;
 
 const DETAILS = [
   ["name", "Company name"],
@@ -179,6 +209,7 @@ export function CompanySettings({ company }: { company: CompanyDetails }) {
             ))
           }
         </Section>
+        <OnlinePayments company={company} />
         <div className="card stack">
           <h2>Email and text</h2>
           <Channel name="Email" on={company.emailOn} />
@@ -190,6 +221,50 @@ export function CompanySettings({ company }: { company: CompanyDetails }) {
         </div>
       </div>
     </div>
+  );
+}
+
+function OnlinePayments({ company }: { company: CompanyDetails }) {
+  const { label, tone, text } = ONLINE[company.onlinePayments];
+  const status = (
+    <>
+      <div className="spread">
+        <span>Card and bank account</span>
+        <Pill tone={tone}>{label}</Pill>
+      </div>
+      <p className="muted">{text}</p>
+    </>
+  );
+  if (company.onlinePayments === "off") {
+    return (
+      <div className="card stack">
+        <h2>Online payments</h2>
+        {status}
+      </div>
+    );
+  }
+  return (
+    <Section
+      title="Online payments"
+      body={(form) => ({ chargeSavedCards: form.checked("chargeSavedCards") })}
+    >
+      {() => (
+        <>
+          {status}
+          <CheckField
+            name="chargeSavedCards"
+            defaultChecked={company.chargeSavedCards}
+          >
+            Charge the saved card when a job is completed
+            <span className="subline">
+              Only for customers who saved one. It takes the place of sending
+              the invoice, so &quot;Send the invoice when the job is
+              completed&quot; must be on too.
+            </span>
+          </CheckField>
+        </>
+      )}
+    </Section>
   );
 }
 

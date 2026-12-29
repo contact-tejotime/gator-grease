@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { EmptyState, Grid, Pill } from "@/components/ui";
 import { date, money, number, plural, wholeMoney } from "@/lib/format";
-import { STATE_TONE } from "@/lib/invoices";
+import { stateTone } from "@/lib/invoices";
 import {
   AGE_LABEL,
   BUCKET_WORDS,
@@ -519,7 +519,7 @@ export function ReceivablesView({ report }: { report: ReceivablesReport }) {
                   {row.dueOn ? date(row.dueOn) : "On receipt"}
                 </td>
                 <td data-label="Payment">
-                  <Pill tone={STATE_TONE[row.state]}>{row.stateText}</Pill>
+                  <Pill tone={stateTone(row)}>{row.stateText}</Pill>
                 </td>
                 <td className="num" data-label="Owed">
                   {money(row.balanceCents)}

@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import type { AppContext } from "../../context.ts";
 import { companies } from "../../db/schema/index.ts";
 import { access, route } from "../../http/route.ts";
 import type { UploadRule } from "../../http/upload.ts";
@@ -47,9 +48,19 @@ const companyFields = z.strictObject({
   holdReportUntilPaid: z.boolean(),
   remindCustomers: z.boolean(),
   sendInvoiceOnCompletion: z.boolean(),
+  chargeSavedCards: z.boolean(),
   textTechnicianOnBooking: z.boolean(),
   technicianSeesPrices: z.boolean(),
 });
+
+/** "test" takes only test cards. "refused": Stripe does not know our key. */
+function onlineState(
+  stripe: AppContext["stripe"],
+): "off" | "refused" | "test" | "on" {
+  if (!stripe) return "off";
+  if (stripe.keyRefused()) return "refused";
+  return stripe.live ? "on" : "test";
+}
 
 export const companyRoutes = [
   route({
@@ -61,6 +72,7 @@ export const companyRoutes = [
       /** Shown in Settings, so nobody wonders why nothing arrives. */
       emailOn: context.config.smtp !== null,
       textsOn: context.config.twilio !== null,
+      onlinePayments: onlineState(context.stripe),
     }),
   }),
   route({

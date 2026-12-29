@@ -280,9 +280,10 @@ The form in the video is Florida’s, and it states the 30-day and one-year rule
 - When the invoice is fully paid, the service report PDF is emailed to the customer once, and the diary records it. (Plan)
 - An unpaid job never releases its report. (Plan)
 - Completing a job sends the invoice with its payment link to the customer by email and text, without the office doing anything. The company can turn this off. (Spoken)
-- A customer can save a card or bank account when paying and agree to automatic payment. Later visits are then charged when the job is completed, and the customer gets the receipt and the report. (Spoken)
-- The product works with Stripe and PayPal. The client said Stripe is cheaper and that PayPal is used on site today. (Spoken)
-- A card is taken on site with a card reader the system talks to, or on the customer’s own phone from a QR code or link. Tap to pay on the technician’s phone needs an app, as explained under “What the client said out loud”. (Proposed)
+- A customer can save a card or bank account when paying and agree to automatic payment. Later visits are then charged when the job is completed, and the customer gets the receipt and the report. (Spoken) Built for cards only: a bank payment takes days each time and can still fail.
+- The product works with Stripe and PayPal. The client said Stripe is cheaper and that PayPal is used on site today. (Spoken) Built with Stripe. PayPal is not connected.
+- A card is taken on site with a card reader the system talks to, or on the customer’s own phone from a QR code or link. Tap to pay on the technician’s phone needs an app, as explained under “What the client said out loud”. (Proposed) Built: the QR code. A payment on the company’s own card reader is recorded by hand.
+- An admin gives money back from the invoice, all of it or a part. After a refund nothing is owed. When the customer’s bank takes the money back, the invoice is due again. (Proposed)
 
 ### 12. Customer portal
 
@@ -313,7 +314,7 @@ AI assistant, route planning, accounting sync, a native mobile app, a Google rev
 - [ ] The client’s chat shows their own CRM with phase 1 live. Should the new product continue that system, or start fresh under a new name?
 - [ ] Who owns the product and its name: the client, you, or both?
 - [ ] Which states will the first companies work in? The manifest in the video is Florida’s.
-- [ ] Which online payment provider should invoices use?
+- [x] Which online payment provider should invoices use? Stripe.
 - [ ] How many jobs, technicians and trucks does the client run in a month?
 - [ ] Must customers always pay before they receive the service report, or can some pay on account?
 - [ ] Which accounting software do they use?

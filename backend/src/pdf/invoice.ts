@@ -22,7 +22,11 @@ export type InvoiceDocument = {
   taxCents: number;
   totalCents: number;
   paidCents: number;
+  /** Given back to the customer. */
+  refundedCents: number;
   balanceCents: number;
+  /** The customer can pay on the link. */
+  payOnline: boolean;
   payments: { paidOn: string; method: PaymentMethod; amountCents: number }[];
   note: string | null;
   /** The service report waits for the payment. */
@@ -82,13 +86,23 @@ export async function invoicePdf(
         `${dateLabel(payment.paidOn)}: ${moneyLabel(payment.amountCents)} by ${METHOD_WORDS[payment.method]}`,
       );
     }
+    if (invoice.refundedCents > 0) {
+      paper.text(`Given back to you: ${moneyLabel(invoice.refundedCents)}`);
+    }
   }
   if (invoice.status !== "void" && invoice.balanceCents > 0) {
     paper.heading("How to pay");
-    paper.text(
-      company.paymentInstructions ??
-        `Call us${company.phone ? ` on ${company.phone}` : ""} to pay by card, or pay the technician on the day.`,
-    );
+    if (invoice.payOnline) {
+      paper.text(
+        "Online, by card or from your bank account: use the button in our email.",
+      );
+    }
+    if (company.paymentInstructions || !invoice.payOnline) {
+      paper.text(
+        company.paymentInstructions ??
+          `Call us${company.phone ? ` on ${company.phone}` : ""} to pay by card, or pay the technician on the day.`,
+      );
+    }
   }
   if (invoice.note) paper.muted(invoice.note);
   if (invoice.reportHeld && invoice.balanceCents > 0) {

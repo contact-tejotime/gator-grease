@@ -46,7 +46,45 @@ describe("settings", () => {
       sessionDays: 30,
       smtp: null,
       twilio: null,
+      stripe: null,
     });
+  });
+
+  it("take test keys everywhere and real ones only in production", () => {
+    const secret = { STRIPE_WEBHOOK_SECRET: "whsec_x" };
+    const load = (key: string, more: object = {}) =>
+      loadConfig({ ...good, STRIPE_SECRET_KEY: key, ...more });
+    expect(load("sk_test_1").stripe).toEqual({
+      secretKey: "sk_test_1",
+      webhookSecret: null,
+      live: false,
+    });
+    expect(load("rkcs_test_1").stripe?.live).toBe(false);
+    const production = { NODE_ENV: "production", ...secret };
+    expect(load("rk_test_1", production).stripe?.live).toBe(false);
+    expect(load("rk_live_1", production).stripe).toMatchObject({
+      webhookSecret: "whsec_x",
+      live: true,
+    });
+    expect(() => load("rk_live_1", secret)).toThrow(/moves real money/);
+    for (const key of ["pk_test_1", "pk_live_1", "whsec_1", "mk_1"]) {
+      expect(() => load(key)).toThrow(/must be a secret key from Stripe/);
+      expect(() => load(key)).not.toThrow(new RegExp(key));
+    }
+    expect(() => load("sk_test_1", { NODE_ENV: "production" })).toThrow(
+      /STRIPE_WEBHOOK_SECRET is needed/,
+    );
+    expect(() =>
+      load("sk_test_1", { STRIPE_WEBHOOK_SECRET: "sk_test_1" }),
+    ).toThrow(/must start with whsec_/);
+  });
+
+  it("put Stripe's page in the place of the demo payment", () => {
+    const demo = { ...good, DEMO_PAYMENTS: "on" };
+    expect(loadConfig(demo).demoPayments).toBe(true);
+    expect(
+      loadConfig({ ...demo, STRIPE_SECRET_KEY: "sk_test_1" }).demoPayments,
+    ).toBe(false);
   });
 
   it("name what is missing without printing any value", () => {

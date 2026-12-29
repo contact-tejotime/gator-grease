@@ -1033,6 +1033,9 @@ export async function completeVisit(
 
 /** Where the invoice stands, in words a technician may read. */
 function techInvoiceWords(invoice: InvoiceSummary): string {
+  if (invoice.onItsWay) {
+    return `The payment of invoice ${invoice.label} is on its way.`;
+  }
   switch (invoice.state) {
     case "draft":
       return invoice.heldUntil

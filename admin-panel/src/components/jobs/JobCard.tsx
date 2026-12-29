@@ -24,7 +24,7 @@ import { deadlineOf, LOAD_STATUS, type LoadStatus } from "@/lib/loads";
 import { routes } from "@/lib/routes";
 import { initials, phoneLabel } from "@/lib/user";
 import { date, dateTime as when, money, time } from "@/lib/format";
-import { STATE_TONE } from "@/lib/invoices";
+import { stateTone } from "@/lib/invoices";
 import { HAND_BACK_REASONS } from "@/lib/scheduling";
 import {
   REPORT_STATUS,
@@ -168,6 +168,13 @@ function invoiceStep(
     case "void":
       return null;
     default:
+      if (invoice.onItsWay) {
+        return {
+          title: `The payment of invoice ${invoice.label} is on its way.`,
+          detail:
+            "From a bank account it can take up to 4 business days. The service report goes out when it has arrived.",
+        };
+      }
       return {
         title: `Waiting for ${who} to pay invoice ${invoice.label}.`,
         detail: `${invoice.stateText}. ${money(invoice.balanceCents)} open. The service report goes out when it is paid in full.`,
@@ -513,7 +520,7 @@ function outputsOf({
                 ? `${money(invoice.totalCents)} paid`
                 : `${money(invoice.balanceCents)} open${invoice.dueOn ? `, due ${date(invoice.dueOn)}` : ""}`,
           state: invoice.stateText,
-          tone: STATE_TONE[invoice.state],
+          tone: stateTone(invoice),
           href: routes.invoice(invoice.id),
         }
       : {

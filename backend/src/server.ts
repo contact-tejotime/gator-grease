@@ -6,11 +6,9 @@ import { createBox } from "./lib/crypto.ts";
 import { createLogger } from "./lib/logger.ts";
 import { createMessenger } from "./messages/messenger.ts";
 import { createTransports } from "./messages/transports.ts";
-import { removeExpiredLogins } from "./modules/auth/sessions.ts";
-import { planContractVisits } from "./modules/contracts/service.ts";
-import { sendHeldInvoices } from "./modules/invoices/service.ts";
-import { sendVisitReminders } from "./modules/scheduling/reminders.ts";
 import { startMailcrm, stopMailcrm } from "./modules/mailcrm/index.ts";
+import { createStripe } from "./modules/online/stripe.ts";
+import { createJobHandlers } from "./queue/handlers.ts";
 import { createPgBossQueue } from "./queue/queue.ts";
 import { createLocalStorage } from "./storage/local.ts";
 
@@ -33,33 +31,20 @@ const messenger = createMessenger({
   logger,
   now,
 });
+const stripe = config.stripe ? createStripe(config.stripe, logger) : null;
 const context: AppContext = {
   config,
   db,
   storage,
   messenger,
+  queue,
+  stripe,
   logger,
   now,
 };
 
 const app = createApp(context);
-await queue.start({
-  "deliver-message": ({ messageId }, { lastTry }) =>
-    messenger.deliver(messageId, lastTry),
-  "clean-up": () => removeExpiredLogins(context),
-  "contract-visits": async () => {
-    const made = await planContractVisits(context);
-    if (made > 0) logger.info({ made }, "contract visits planned");
-  },
-  "visit-reminders": async () => {
-    const sent = await sendVisitReminders(context);
-    if (sent > 0) logger.info({ sent }, "visit reminders sent");
-  },
-  "held-invoices": async () => {
-    const sent = await sendHeldInvoices(context);
-    if (sent > 0) logger.info({ sent }, "held invoices sent");
-  },
-});
+await queue.start(createJobHandlers(context));
 // MailCRM's sender, inbox sync and nightly jobs.
 await startMailcrm();
 const server = app.listen(config.port, () => {
@@ -68,9 +53,12 @@ const server = app.listen(config.port, () => {
       port: config.port,
       email: transports.email ? "on" : "off",
       texts: transports.text ? "on" : "off",
+      onlinePayments: !stripe ? "off" : stripe.live ? "real money" : "test",
     },
     "API is ready",
   );
+  // Says in the log, and in Settings, when Stripe refuses the key.
+  void stripe?.checkKey();
 });
 
 /** Coolify stops the old container on every deploy: finish what is running. */

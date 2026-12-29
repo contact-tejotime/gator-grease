@@ -129,7 +129,10 @@ export type PortalInvoice = {
   stateText: string;
   totalCents: number;
   paidCents: number;
+  refundedCents: number;
   balanceCents: number;
+  /** The whole balance is on its way: nothing to pay. */
+  onItsWay: boolean;
   issuedOn: string | null;
   dueOn: string | null;
   place: string | null;
@@ -137,9 +140,19 @@ export type PortalInvoice = {
   combined: boolean;
 };
 
+/** The card the customer agreed to have charged after later visits. */
+export type SavedCard = {
+  /** "Visa ending 4242" */
+  label: string;
+  /** "12/2030" */
+  expiry: string | null;
+  agreedAt: string;
+};
+
 export type PortalInvoices = {
   today: string;
   readOnly: boolean;
+  savedCard: SavedCard | null;
   totals: { openCents: number; openCount: number; overdueCount: number };
   invoices: PortalInvoice[];
 };
@@ -152,6 +165,7 @@ export const portalPaths = {
   invoices: "/portal/invoices",
   requests: "/portal/service-requests",
   times: (jobId: string) => `/portal/jobs/${jobId}/times`,
+  savedCard: "/portal/saved-card",
 };
 
 /**

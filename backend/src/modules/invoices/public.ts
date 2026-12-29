@@ -8,9 +8,13 @@ import { customerContact, loadCompany, todayOf } from "../company/company.ts";
 import { requireCustomer } from "../customers/service.ts";
 import { readStored } from "../files/stored.ts";
 import { openRecordLink } from "../links/service.ts";
+import { saveCardWords } from "../online/cards.ts";
+import { checkInvoicePayments, startPayment } from "../online/service.ts";
+import { savedCardOf } from "../online/summary.ts";
 import { storeReportPdf } from "../reports/service.ts";
-import { reportOpen, termsWords } from "./rules.ts";
+import { dueOnOf, reportOpen, termsWords } from "./rules.ts";
 import {
+  canPayOnline,
   documentOf,
   jobsOfInvoice,
   linesOfInvoice,
@@ -34,8 +38,9 @@ async function openInvoice(context: AppContext, token: string) {
     .select()
     .from(invoices)
     .where(and(eq(invoices.companyId, companyId), eq(invoices.id, recordId)));
-  // A draft is not the customer's yet: it answers like a wrong link.
-  if (!invoice || invoice.status === "draft") {
+  // A draft is not the customer's yet: it answers like a wrong link. Unless
+  // the technician holds it on site and shows the customer this link.
+  if (!invoice || (invoice.status === "draft" && !invoice.heldUntil)) {
     throw new ApiError(
       404,
       "link_expired",
@@ -43,12 +48,39 @@ async function openInvoice(context: AppContext, token: string) {
     );
   }
   const company = await loadCompany(context.db, companyId);
-  return { company, invoice };
+  if (invoice.status !== "draft") return { company, invoice };
+  const { termsDays } = await requireCustomer(
+    context.db,
+    companyId,
+    invoice.customerId,
+  );
+  const issuedOn = todayOf(context, company);
+  return {
+    company,
+    // As it will be once it is paid, or sent.
+    invoice: {
+      ...invoice,
+      status: "sent" as const,
+      issuedOn,
+      termsDays,
+      dueOn: dueOnOf(issuedOn, termsDays),
+    },
+  };
 }
 
-export async function readPublicInvoice(context: AppContext, token: string) {
-  const { company, invoice } = await openInvoice(context, token);
+export async function readPublicInvoice(
+  context: AppContext,
+  token: string,
+  /** The customer is back from Stripe's page: ask how it went first. */
+  check = false,
+) {
   const { db } = context;
+  let unsure = false;
+  if (check) {
+    const { recordId } = await openRecordLink(context, "invoice", token);
+    unsure = !(await checkInvoicePayments(context, recordId));
+  }
+  const { company, invoice } = await openInvoice(context, token);
   const today = todayOf(context, company);
   const paid = (await paidOf(db, [invoice.id])).get(invoice.id);
   const summary = summarize(invoice, paid, today);
@@ -65,6 +97,9 @@ export async function readPublicInvoice(context: AppContext, token: string) {
     .where(eq(payments.invoiceId, invoice.id))
     .orderBy(asc(payments.paidAt), asc(payments.sequence));
   const open = summary.state !== "paid" && summary.state !== "void";
+  const { stripe } = context;
+  const payable =
+    open && !summary.onItsWay && canPayOnline(context, summary.balanceCents);
   return {
     company: customerContact(company),
     label: summary.label,
@@ -101,6 +136,7 @@ export async function readPublicInvoice(context: AppContext, token: string) {
     taxCents: invoice.taxCents,
     totalCents: invoice.totalCents,
     paidCents: summary.paidCents,
+    refundedCents: summary.refundedCents,
     balanceCents: summary.balanceCents,
     payments: received.map((payment) => ({
       paidOn: localDate(payment.paidAt, company.timeZone),
@@ -110,7 +146,38 @@ export async function readPublicInvoice(context: AppContext, token: string) {
     paymentInstructions: open ? company.paymentInstructions : null,
     reportHeld: company.holdReportUntilPaid,
     demoPayments: open && context.config.demoPayments,
+    /** The customer can pay on Stripe's page. */
+    online:
+      payable && stripe
+        ? {
+            live: stripe.live,
+            saveCardWords: saveCardWords(company),
+            cardSaved:
+              (await savedCardOf(db, invoice.customerId, stripe.live)) !== null,
+          }
+        : null,
+    /** A payment for the whole balance is on its way: nothing to do. */
+    onItsWay: summary.onItsWay,
+    /** Stripe did not answer just now: a payment may be missing here. */
+    unsure,
   };
+}
+
+/** "Pay now" on the link: the address of Stripe's page. */
+export async function startPublicPayment(
+  context: AppContext,
+  token: string,
+  input: { saveCard: boolean },
+): Promise<{ url: string }> {
+  const { company, invoice } = await openInvoice(context, token);
+  // Paid a minute ago on a page that is still open here? Then not again.
+  await checkInvoicePayments(context, invoice.id);
+  return startPayment(context, {
+    company,
+    invoiceId: invoice.id,
+    token,
+    saveCard: input.saveCard,
+  });
 }
 
 /** "Pay" on the link. Only while demo payments are switched on. */
@@ -130,7 +197,7 @@ export async function readPublicInvoicePdf(
   token: string,
 ): Promise<{ name: string; data: Buffer }> {
   const { company, invoice } = await openInvoice(context, token);
-  const document = await documentOf(context.db, company, invoice);
+  const document = await documentOf(context, context.db, company, invoice);
   return {
     name: `Invoice ${document.label}.pdf`,
     data: await invoicePdf(context, company, document),

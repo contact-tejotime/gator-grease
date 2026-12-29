@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SavedCard } from "@/components/portal/SavedCard";
 import { EmptyState, PageHead, PageSkeleton, Pill } from "@/components/ui";
 import { apiGet, requireRole } from "@/lib/api";
 import { date, money, plural } from "@/lib/format";
@@ -26,10 +27,9 @@ export default function PortalInvoicesPage() {
 }
 
 async function Invoices() {
-  await requireRole("customer");
-  const { totals, invoices } = await apiGet<PortalInvoices>(
-    portalPaths.invoices,
-  );
+  const user = await requireRole("customer");
+  const { totals, invoices, savedCard, readOnly } =
+    await apiGet<PortalInvoices>(portalPaths.invoices);
   const owed =
     totals.openCount === 0
       ? "Nothing is due."
@@ -56,12 +56,19 @@ async function Invoices() {
           ))}
         </div>
       )}
+      {savedCard && (
+        <SavedCard
+          card={savedCard}
+          timeZone={user.company.timeZone}
+          readOnly={readOnly}
+        />
+      )}
     </>
   );
 }
 
 function InvoiceRow({ invoice }: { invoice: PortalInvoice }) {
-  const open = OPEN.has(invoice.state);
+  const open = OPEN.has(invoice.state) && !invoice.onItsWay;
   const where = invoice.combined ? "Several locations" : invoice.place;
   return (
     <div className="list-row">
@@ -76,11 +83,16 @@ function InvoiceRow({ invoice }: { invoice: PortalInvoice }) {
           {invoice.paidCents > 0 && invoice.state !== "paid"
             ? `, ${money(invoice.balanceCents)} still due`
             : ""}
+          {invoice.refundedCents > 0
+            ? `, ${money(invoice.refundedCents)} given back`
+            : ""}
           .
         </span>
       </span>
       <span className="row">
-        <Pill tone={INVOICE_TONE[invoice.state]}>{invoice.stateText}</Pill>
+        <Pill tone={invoice.onItsWay ? "blue" : INVOICE_TONE[invoice.state]}>
+          {invoice.stateText}
+        </Pill>
         {open ? (
           <a className="btn" href={portalLinks.pay(invoice.id)}>
             Pay now

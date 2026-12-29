@@ -10,6 +10,9 @@ export const invoiceLabel = (number: number) =>
 /** How long "Take payment" holds the invoice on the technician's phone. */
 export const HOLD_MINUTES = 30;
 
+/** Stripe takes no payment below 50 cents. */
+export const LEAST_ONLINE_CENTS = 50;
+
 export type PaymentMethod = "cash" | "check" | "bank_transfer" | "card";
 
 export const METHOD_WORDS: Record<PaymentMethod, string> = {
@@ -48,11 +51,13 @@ export function paymentStateOf(
   },
   paidCents: number,
   today: DateString,
+  /** A payment for the rest is on its way: it cannot be late anymore. */
+  onItsWay = false,
 ): PaymentState {
   if (invoice.status === "draft") return "draft";
   if (invoice.status === "void") return "void";
   if (paidCents >= invoice.totalCents) return "paid";
-  if (invoice.dueOn && invoice.dueOn < today) return "overdue";
+  if (invoice.dueOn && invoice.dueOn < today && !onItsWay) return "overdue";
   return paidCents > 0 ? "part_paid" : "due";
 }
 
@@ -63,16 +68,26 @@ export function paymentWords(
     dueOn: DateString | null;
     balanceCents: number;
     lastMethod: PaymentMethod | null;
+    paidCents?: number;
+    refundedCents?: number;
+    onItsWay?: boolean;
   },
   today: DateString,
 ): string {
+  if (input.onItsWay) return "Payment on its way";
   switch (state) {
     case "draft":
       return "Draft";
     case "void":
       return "Void";
-    case "paid":
-      return input.lastMethod ? paidWords(input.lastMethod) : "Paid";
+    case "paid": {
+      const words = input.lastMethod ? paidWords(input.lastMethod) : "Paid";
+      const back = input.refundedCents ?? 0;
+      if (back <= 0) return words;
+      return back >= (input.paidCents ?? 0)
+        ? "Refunded"
+        : `${words}, ${moneyLabel(back)} refunded`;
+    }
     case "part_paid":
       return `Part paid, ${moneyLabel(input.balanceCents)} due`;
     case "overdue": {

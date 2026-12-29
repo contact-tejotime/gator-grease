@@ -24,12 +24,18 @@ export type TechPayment = {
     totalCents: number;
     paidCents: number;
     balanceCents: number;
+    /** From a bank account, or a saved card that is being charged. */
+    onItsWay: boolean;
     heldUntil: string | null;
   } | null;
   sendsTo: string[];
   /** Why no payment can be taken here, if so. */
   blocked: string | null;
   methods: ("cash" | "check" | "card")[];
+  /** The customer can scan a code and pay on their own phone. */
+  payByPhone: boolean;
+  /** "Visa ending 4242": charged by itself when nobody pays on site. */
+  savedCard: string | null;
   holdMinutes: number;
 };
 
@@ -75,12 +81,26 @@ export type PublicInvoice = {
   taxCents: number;
   totalCents: number;
   paidCents: number;
+  /** Given back after it was paid. It is not owed again. */
+  refundedCents: number;
   balanceCents: number;
   payments: { paidOn: string; method: PaymentMethod; amountCents: number }[];
   paymentInstructions: string | null;
   reportHeld: boolean;
   /** The demo pay form is on: Pay marks the invoice paid, nothing is charged. */
   demoPayments: boolean;
+  /** The customer can pay now, on Stripe's page. */
+  online: {
+    /** False: a test, no real money moves. */
+    live: boolean;
+    /** What the customer agrees to when they save the card. */
+    saveCardWords: string;
+    cardSaved: boolean;
+  } | null;
+  /** The whole balance is on its way: nothing to do. */
+  onItsWay: boolean;
+  /** Stripe did not answer just now: a payment may be missing here. */
+  unsure: boolean;
 };
 
 export const invoicePath = (token: string) => `/public/invoices/${token}`;
@@ -99,8 +119,9 @@ export function servedWords(invoice: PublicInvoice): string {
 
 /** "Due in 7 days, on 1 Jan 2027." or "2 days overdue. It was due on 23 Dec." */
 export function dueWords(
-  invoice: Pick<PublicInvoice, "state" | "stateText" | "dueOn">,
+  invoice: Pick<PublicInvoice, "state" | "stateText" | "dueOn" | "onItsWay">,
 ): string {
+  if (invoice.onItsWay) return `${invoice.stateText}.`;
   const on = invoice.dueOn ? date(invoice.dueOn) : null;
   switch (invoice.state) {
     case "overdue":

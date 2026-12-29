@@ -13,6 +13,13 @@ const url = z
   .url({ protocol: /^https?$/ })
   .transform((value) => value.replace(/\/+$/, ""));
 
+/** Whether a Stripe key moves test money or real money. Null: not a secret key. */
+function stripeMoney(key: string): "test" | "live" | null {
+  // sk_ is a full key, rk_ a restricted one, rkcs_ belongs to a temporary account.
+  const match = /^(?:sk|rk|rkcs)_(test|live)_/.exec(key);
+  return match ? (match[1] as "test" | "live") : null;
+}
+
 const environment = z
   .object({
     NODE_ENV: z
@@ -40,6 +47,8 @@ const environment = z
     TWILIO_AUTH_TOKEN: optional,
     TWILIO_FROM: optional,
     DEMO_PAYMENTS: z.enum(["on", "off", ""]).default("off"),
+    STRIPE_SECRET_KEY: optional,
+    STRIPE_WEBHOOK_SECRET: optional,
   })
   .superRefine((env, context) => {
     if (env.DEMO_PAYMENTS === "on" && env.NODE_ENV === "production") {
@@ -47,6 +56,41 @@ const environment = z
         code: "custom",
         path: ["DEMO_PAYMENTS"],
         message: "must be off in production: it marks invoices paid for free",
+      });
+    }
+    if (env.STRIPE_SECRET_KEY) {
+      const money = stripeMoney(env.STRIPE_SECRET_KEY);
+      if (!money) {
+        context.addIssue({
+          code: "custom",
+          path: ["STRIPE_SECRET_KEY"],
+          message:
+            "must be a secret key from Stripe, like sk_test_..., not the publishable one (pk_)",
+        });
+      }
+      if (money === "live" && env.NODE_ENV !== "production") {
+        context.addIssue({
+          code: "custom",
+          path: ["STRIPE_SECRET_KEY"],
+          message: "moves real money: use a test key outside production",
+        });
+      }
+      if (env.NODE_ENV === "production" && !env.STRIPE_WEBHOOK_SECRET) {
+        context.addIssue({
+          code: "custom",
+          path: ["STRIPE_WEBHOOK_SECRET"],
+          message: "is needed when STRIPE_SECRET_KEY is set",
+        });
+      }
+    }
+    if (
+      env.STRIPE_WEBHOOK_SECRET &&
+      !env.STRIPE_WEBHOOK_SECRET.startsWith("whsec_")
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["STRIPE_WEBHOOK_SECRET"],
+        message: "must start with whsec_",
       });
     }
     if (env.SMTP_HOST && !env.MAIL_FROM) {
@@ -88,6 +132,14 @@ export type Config = {
   twilio: { accountSid: string; authToken: string; from: string } | null;
   /** "Pay" on the invoice link marks it paid. No card is charged. */
   demoPayments: boolean;
+  /** Null when online payment is switched off. */
+  stripe: {
+    secretKey: string;
+    /** Null on a computer Stripe cannot reach: payments are then looked up. */
+    webhookSecret: string | null;
+    /** True when the key moves real money. */
+    live: boolean;
+  } | null;
 };
 
 export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
@@ -129,6 +181,14 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
             from: env.TWILIO_FROM,
           }
         : null,
-    demoPayments: env.DEMO_PAYMENTS === "on",
+    // The real pay page takes the place of the demo form.
+    demoPayments: env.DEMO_PAYMENTS === "on" && !env.STRIPE_SECRET_KEY,
+    stripe: env.STRIPE_SECRET_KEY
+      ? {
+          secretKey: env.STRIPE_SECRET_KEY,
+          webhookSecret: env.STRIPE_WEBHOOK_SECRET ?? null,
+          live: stripeMoney(env.STRIPE_SECRET_KEY) === "live",
+        }
+      : null,
   };
 }

@@ -20,9 +20,14 @@ import type {
   OutgoingText,
 } from "../src/messages/transports.ts";
 import { createSession } from "../src/modules/auth/sessions.ts";
+import type { StripeGateway } from "../src/modules/online/stripe.ts";
+import { createJobHandlers } from "../src/queue/handlers.ts";
+import type { JobName, JobQueue } from "../src/queue/queue.ts";
 import { createLocalStorage } from "../src/storage/local.ts";
 
 export const PASSWORD = "correct horse battery";
+/** Signs the messages of the Stripe stand-in. */
+export const WEBHOOK_SECRET = "whsec_for_the_tests";
 
 export type TestUser = typeof users.$inferSelect & { roles: Role[] };
 type Method = "get" | "post" | "put" | "patch" | "delete";
@@ -32,30 +37,47 @@ type Method = "get" | "post" | "put" | "patch" | "delete";
  * can be moved, and a mailbox instead of SMTP and Twilio.
  */
 export async function createTestApp(
-  options: { messagesOn?: boolean; routes?: readonly Route[] } = {},
+  options: {
+    messagesOn?: boolean;
+    routes?: readonly Route[];
+    /** The stand-in from fake-stripe.ts. Without it, online payment is off. */
+    stripe?: StripeGateway;
+  } = {},
 ) {
   const config = loadConfig();
+  if (options.stripe) {
+    config.stripe = {
+      secretKey: "sk_test_nothing",
+      webhookSecret: WEBHOOK_SECRET,
+      live: options.stripe.live,
+    };
+  }
   const { db, pool } = createDatabase(config.databaseUrl, 4);
   const uploadDir = await mkdtemp(path.join(os.tmpdir(), "gator-grease-test-"));
 
   let time = Date.now();
   const now = () => new Date(time);
   const outbox = { emails: [] as OutgoingEmail[], texts: [] as OutgoingText[] };
-  const queued: string[] = [];
+  let jobs: { name: JobName; data: unknown }[] = [];
+  const queue: JobQueue = {
+    send(_executor, name, data) {
+      jobs.push({ name, data });
+      return Promise.resolve();
+    },
+  };
+  /** Takes the jobs of these names out of the line. */
+  const takeJobs = (wanted: (name: JobName) => boolean) => {
+    const taken = jobs.filter((job) => wanted(job.name));
+    jobs = jobs.filter((job) => !wanted(job.name));
+    return taken;
+  };
   const logger = createLogger(process.env.TEST_LOG ? "error" : "silent");
 
   const storage = createLocalStorage(uploadDir);
   const messenger = createMessenger({
     db,
     storage,
-    queue: {
-      send(_executor, name, data) {
-        if (name === "deliver-message" && "messageId" in data) {
-          queued.push(data.messageId);
-        }
-        return Promise.resolve();
-      },
-    },
+    queue,
     transports: options.messagesOn
       ? {
           email: (message) => {
@@ -78,6 +100,8 @@ export async function createTestApp(
     db,
     storage,
     messenger,
+    queue,
+    stripe: options.stripe ?? null,
     logger,
     now,
   };
@@ -146,7 +170,36 @@ export async function createTestApp(
     as,
     /** Runs the messages that wait in the background. */
     async deliverMessages() {
-      for (const id of queued.splice(0)) await messenger.deliver(id, true);
+      for (const { data } of takeJobs((name) => name === "deliver-message")) {
+        const { messageId } = data as { messageId: string };
+        await messenger.deliver(messageId, true);
+      }
+    },
+    /**
+     * Runs the other jobs that wait in the background, and those they make. A
+     * job that fails goes back in line, for the next call. Answers how many.
+     */
+    async runJobs(): Promise<{ done: number; failed: number }> {
+      const handlers = createJobHandlers(context) as Record<
+        JobName,
+        (data: unknown, run: { lastTry: boolean }) => Promise<void>
+      >;
+      const again: typeof jobs = [];
+      let done = 0;
+      for (;;) {
+        const taken = takeJobs((name) => name !== "deliver-message");
+        if (taken.length === 0) break;
+        for (const job of taken) {
+          try {
+            await handlers[job.name](job.data, { lastTry: false });
+            done += 1;
+          } catch {
+            again.push(job);
+          }
+        }
+      }
+      jobs.push(...again);
+      return { done, failed: again.length };
     },
     moveClock(milliseconds: number) {
       time += milliseconds;
