@@ -233,9 +233,15 @@ Shape and size
 
 `src/components/mobile`
 
-- `MobileShell`: frame for the phone pages. Inside it a page has
-  `mobile__header`, `mobile__body` and `mobile__footer`. The footer sticks
-  to the bottom and holds the one main action.
+- `MobileShell`: frame for the technician, account and customer link pages.
+  Inside it a page has `mobile__header`, `mobile__body` and
+  `mobile__footer`. The footer sticks to the bottom and holds the one main
+  action. From 720px the header fills the screen and the content is a
+  centered column: 720px, 1180px with `mobile__body--wide`, or 440px with
+  `mobile__body--slim`. From 1100px the footer follows the content.
+- `.columns`, `.columns__main`, `.columns__side` and `.job-list` in
+  `globals.css` put a page in two columns from 720px (`.columns--pc`: from
+  1100px). On a phone they change nothing.
 - `MobileSkeleton`: placeholder shown while a phone page loads its record.
 
 `src/components/photos` (these run in the browser, the rest of the project

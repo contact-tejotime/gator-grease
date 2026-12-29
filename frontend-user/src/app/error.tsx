@@ -17,7 +17,7 @@ export default function ErrorPage({
 
   return (
     <MobileShell>
-      <main className="mobile__body">
+      <main className="mobile__body mobile__body--slim">
         <h1>Something went wrong</h1>
         <p className="muted">
           Nothing you saved is lost. Check your signal and try again.

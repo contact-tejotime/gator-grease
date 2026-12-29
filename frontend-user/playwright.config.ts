@@ -35,6 +35,13 @@ export default defineConfig({
       },
     },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+    {
+      // The other specs change jobs and trucks of their own per screen size.
+      // This one only looks, so it runs on every size.
+      name: "tablet",
+      testMatch: "layout.spec.ts",
+      use: { viewport: { width: 820, height: 1180 }, hasTouch: true },
+    },
   ],
   webServer: [
     {

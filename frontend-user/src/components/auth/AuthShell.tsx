@@ -11,7 +11,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           Gator Grease
         </div>
       </header>
-      <main className="mobile__body">
+      <main className="mobile__body mobile__body--slim">
         <Suspense
           fallback={
             <div className="skeleton" role="status">

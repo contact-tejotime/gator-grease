@@ -415,15 +415,12 @@ export function ReportFlow({ initial, start }: ReportFlowProps) {
       <footer className="mobile__footer">
         <Button
           variant="secondary"
-          style={{ flex: 1, minHeight: 54 }}
+          className="mobile__footer-side"
           onClick={() => move(-1)}
         >
           Previous
         </Button>
-        <Button
-          style={{ flex: 2, minHeight: 54, fontSize: 16 }}
-          onClick={() => move(1)}
-        >
+        <Button className="mobile__footer-main" onClick={() => move(1)}>
           {last ? (locked ? "Finish" : "Sign and complete") : "Next"}
         </Button>
       </footer>

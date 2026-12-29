@@ -22,9 +22,9 @@ test("the technician's day: on my way, start, and the customer follows", async (
   // Each screen size takes its own job, so the second run finds it untouched.
   const place =
     test.info().project.name === "phone" ? "Coral Cafe" : "Marina Cafe";
-  // The footer links to the next job too: take the card in the list.
+  // Another link opens the next job too: take the card in the list.
   const card = page
-    .locator("main")
+    .getByRole("region", { name: "Today's jobs" })
     .getByRole("link", { name: new RegExp(place) });
   await expect(card).toBeVisible();
   await expectGoodLayout(page, "tech-today");

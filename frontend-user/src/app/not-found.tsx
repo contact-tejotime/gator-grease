@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Not found" };
 export default function NotFound() {
   return (
     <MobileShell>
-      <main className="mobile__body">
+      <main className="mobile__body mobile__body--slim">
         <h1>This page does not exist</h1>
         <p className="muted">
           The address is wrong, or your login does not open this page.

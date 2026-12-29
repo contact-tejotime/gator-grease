@@ -318,14 +318,14 @@ export function TakePayment({
           variant="secondary"
           disabled={busy}
           onClick={() => void skip()}
-          style={{ flex: 1, minHeight: 54 }}
+          className="mobile__footer-side"
         >
           Skip
         </Button>
         <Button
           disabled={busy}
           onClick={() => void record()}
-          style={{ flex: 2, minHeight: 54, fontSize: 16 }}
+          className="mobile__footer-main"
         >
           {method === "phone"
             ? busy

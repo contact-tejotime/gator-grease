@@ -301,14 +301,14 @@ export function SignAndComplete({
           variant="secondary"
           disabled={busy || unsigned}
           onClick={() => void complete(true)}
-          style={{ flex: 1, minHeight: 54 }}
+          className="mobile__footer-side"
         >
           Take payment
         </Button>
         <Button
           disabled={busy || unsigned}
           onClick={() => void complete(false)}
-          style={{ flex: 1.4, minHeight: 54, fontSize: 16 }}
+          className="mobile__footer-main mobile__footer-main--even"
         >
           {busy ? "Completing" : "Complete job"}
         </Button>

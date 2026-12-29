@@ -92,12 +92,12 @@ export function HandBackForm({ jobId }: { jobId: string }) {
         <Button
           href={routes.tech.job(jobId)}
           variant="secondary"
-          style={{ flex: 1, minHeight: 54 }}
+          className="mobile__footer-side"
         >
           Keep job
         </Button>
         <Button
-          style={{ flex: 2, minHeight: 54, fontSize: 16 }}
+          className="mobile__footer-main"
           disabled={busy}
           onClick={() => void tell()}
         >

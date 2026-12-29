@@ -72,7 +72,8 @@ async function Portal() {
           ))}
         </Grid>
       )}
-      <Grid min={320} align="start">
+      {/* 520: the table of documents does not fit in less, on a tablet. */}
+      <Grid min={520} align="start">
         <TodoCard items={overview.todo} readOnly={readOnly} />
         <HistoryCard visits={history.visits} />
       </Grid>

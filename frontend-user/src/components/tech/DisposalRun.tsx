@@ -320,12 +320,7 @@ export function DisposalRun({
         </p>
       </main>
       <footer className="mobile__footer">
-        <Button
-          block
-          disabled={busy || photoBusy}
-          onClick={() => void save()}
-          style={{ minHeight: 54, fontSize: 16 }}
-        >
+        <Button block disabled={busy || photoBusy} onClick={() => void save()}>
           {busy ? "Saving" : "Save disposal"}
         </Button>
       </footer>

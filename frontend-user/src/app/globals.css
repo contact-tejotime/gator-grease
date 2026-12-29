@@ -1278,7 +1278,7 @@ button.booking {
 
 /* ---------- Mobile screens (technician, quote, payment) ---------- */
 
-/* Neutral backdrop that shows beside the column on screens wider than a phone. */
+/* Neutral backdrop that shows beside the column on a phone held sideways. */
 .mobile-backdrop {
   background: var(--tone-neutral-bg);
   min-height: 100dvh;
@@ -1356,6 +1356,158 @@ button.booking {
 .mobile .btn--block {
   min-height: 54px;
   font-size: var(--text-lg);
+}
+
+/* Two buttons in the footer: the main action is wider. */
+.mobile .mobile__footer-side {
+  flex: 1;
+  min-height: 54px;
+}
+
+.mobile .mobile__footer-main {
+  flex: 2;
+  min-height: 54px;
+  font-size: var(--text-lg);
+}
+
+.mobile .mobile__footer-main--even {
+  flex: 1.4;
+}
+
+/*
+ * Tablets and computers. A phone shows one column, in the order of the page.
+ * These wrappers only exist from 720px up: below that their content sits
+ * straight in .mobile__body.
+ */
+.columns,
+.columns__main,
+.columns__side,
+.job-list {
+  display: contents;
+}
+
+@media (min-width: 720px) {
+  .mobile {
+    max-width: none;
+  }
+
+  /* The backgrounds fill the screen; the content keeps to a centered column. */
+  .mobile__header,
+  .mobile__body,
+  .mobile__footer {
+    --column: 720px;
+    padding-inline: max(28px, calc((100% - var(--column)) / 2));
+  }
+
+  /* The header and footer line up with the body right next to them. Next.js
+     keeps the previous page in the document, hidden, so look no further. */
+  .mobile__body--wide,
+  .mobile__header:has(+ .mobile__body--wide),
+  .mobile__body--wide + .mobile__footer {
+    --column: 1180px;
+  }
+
+  .mobile__body--slim,
+  .mobile__header:has(+ .mobile__body--slim) {
+    --column: 440px;
+  }
+
+  .mobile__body {
+    padding-block: 24px;
+  }
+
+  .mobile__footer {
+    justify-content: flex-end;
+    padding-block: 12px;
+  }
+
+  .mobile .mobile__footer .btn {
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 200px;
+  }
+
+  /* The main part and a narrower side part. */
+  .columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 12px 24px;
+  }
+
+  .columns__main,
+  .columns__side {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .columns__main {
+    grid-area: 1 / 1 / span 2;
+  }
+
+  .columns__side {
+    grid-column: 2;
+  }
+
+  /* The name of a restaurant on a button may need two lines here. */
+  .columns__side .btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  /* Side by side on a computer only: a tablet has no room beside the jobs. */
+  .columns--pc {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .job-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    align-content: start;
+  }
+
+  .job-list > .label {
+    grid-column: 1 / -1;
+  }
+
+  /* As wide as on a large phone, so a signature keeps its shape and the box
+     does not change size when a tablet turns. */
+  .stack:has(> .signature-canvas),
+  .stack:has(> .signature-image) {
+    max-width: 398px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .pc-only {
+    display: none;
+  }
+}
+
+@media (min-width: 1100px) {
+  .columns--pc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+  }
+
+  /* No bar at the bottom of a computer screen: the action follows the page. */
+  .mobile__body {
+    flex: none;
+  }
+
+  .mobile__footer {
+    position: static;
+    padding-block: 0 32px;
+    background: none;
+    border-top: 0;
+  }
+
+  .not-pc {
+    display: none;
+  }
 }
 
 /* Map on the "technician on the way" link. */

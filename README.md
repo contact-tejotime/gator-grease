@@ -43,7 +43,7 @@ These addresses receive nothing. To try out emails, set `SEED_EMAILS` to address
 | Command | Folder | What it checks |
 | --- | --- | --- |
 | `npm test` | `backend` | Every API route. Empties `gator_grease_test` first. |
-| `npm run e2e` | `admin-panel`, `frontend-user` | The pages in Chrome at 360px and 1280px |
+| `npm run e2e` | `admin-panel`, `frontend-user` | The pages in Chrome at 360px and 1280px. In `frontend-user` the layout also at 820px |
 | `npm run smoke:mailcrm -- quick` | `backend` | MailCRM over real HTTP, on databases of its own and a stand-in mail server. Without `-- quick` it checks everything and takes about 10 minutes. |
 | `npm run lint`, `npm run typecheck` | all three | Code rules and types |
 
