@@ -35,8 +35,8 @@ export const TYPE_WORDS: Record<AnswerType, string> = {
 };
 
 /**
- * The keys the report and the manifest read. A form keeps these questions:
- * they can be reworded and moved, not removed.
+ * The keys the report and the manifest read. These questions keep their type.
+ * A form may drop any of them, so whoever reads one does without it.
  */
 export const SYSTEM_KEYS = {
   removalDate: "removal_date",

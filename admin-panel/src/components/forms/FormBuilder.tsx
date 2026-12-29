@@ -44,6 +44,19 @@ const draftOf = (form: FormView): DraftQuestion[] =>
 const hasChoices = (type: AnswerType) =>
   type === "single_choice" || type === "multiple_choice";
 
+const GALLONS_NOTE =
+  "The truck load and the manifest count these gallons. With no trap gallons left on the form, a job makes no manifest.";
+
+/** What stops working without a question, where it is more than a blank. */
+const WITHOUT: Record<string, string> = {
+  trap_1_gallons: GALLONS_NOTE,
+  traps_2_8_gallons: GALLONS_NOTE,
+  hauler_signature:
+    "The state asks for this signature: without it a job's manifest cannot be sent.",
+  customer_signature:
+    "The state asks for this signature when the restaurant is open: without it that manifest cannot be sent.",
+};
+
 /** Office 9. Forms builder. A form that was removed can only be read. */
 export function FormBuilder({ form }: { form: FormView }) {
   const canEdit = !form.archived;
@@ -131,7 +144,7 @@ export function FormBuilder({ form }: { form: FormView }) {
   }
 
   function remove() {
-    if (!current || current.system) return;
+    if (!current) return;
     // Rules that pointed at the question go with it.
     const next = questions
       .filter((_, index) => index !== selected)
@@ -544,18 +557,16 @@ export function FormBuilder({ form }: { form: FormView }) {
                 Answer is required
               </CheckField>
               {canEdit && (
-                <Button
-                  variant="secondary"
-                  disabled={current.system}
-                  onClick={remove}
-                >
+                <Button variant="secondary" onClick={remove}>
                   Remove question
                 </Button>
               )}
               {current.system && canEdit && (
                 <p className="muted">
-                  This question feeds the report, the totals or the manifest. It
-                  can be reworded or moved, not removed.
+                  {WITHOUT[current.key ?? ""] ??
+                    "The report, the totals or the manifest use this answer."}{" "}
+                  Once the form is saved without it, a new question with the
+                  same words does not take its place.
                 </p>
               )}
             </div>

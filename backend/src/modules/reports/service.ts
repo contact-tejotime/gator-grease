@@ -957,12 +957,14 @@ export async function completeVisit(
     }
     const view = await describeReport(tx, job, report);
     const missing = [...view.missing];
-    if (input.openForBusiness && !view.signatures.customer) {
+    // A form without the customer's signature never asks for it.
+    const customerSigns = view.questions.find(
+      (item) => item.role === "customer",
+    );
+    if (input.openForBusiness && customerSigns && !view.signatures.customer) {
       missing.push({
         key: SYSTEM_KEYS.customerSignature,
-        position:
-          view.questions.find((item) => item.role === "customer")?.position ??
-          view.questions.length,
+        position: customerSigns.position,
         text: "Customer signature: the restaurant is open, so the person there signs",
       });
     }

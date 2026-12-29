@@ -33,6 +33,10 @@ export function SignAndComplete({
     view.questions.find((item) => item.key === key);
   const haulerQuestion = question("hauler_name");
   const customerQuestion = question("customer_name");
+  // The form decides who signs: a question it dropped is not asked here.
+  const haulerSigns = question("hauler_signature") !== undefined;
+  const customerSigns = question("customer_signature") !== undefined;
+  const resultQuestion = question("service_result");
   const [hauler, setHauler] = useState(
     typeof haulerQuestion?.answer === "string"
       ? haulerQuestion.answer
@@ -111,13 +115,16 @@ export function SignAndComplete({
       });
       return;
     }
+    // A signature needs a name, also when the form does not ask for one.
+    const customerSigner =
+      customer.trim() || (customerQuestion ? "" : view.location.name);
     setBusy(true);
     const saved =
       (await saveName(haulerQuestion?.id, hauler)) &&
       (await saveName(customerQuestion?.id, customer)) &&
       (await saveSignature("hauler", hauler, haulerPad.current)) &&
-      (!customer.trim() ||
-        (await saveSignature("customer", customer, customerPad.current)));
+      (!customerSigner ||
+        (await saveSignature("customer", customerSigner, customerPad.current)));
     if (!saved) {
       setBusy(false);
       return;
@@ -139,6 +146,7 @@ export function SignAndComplete({
   }
 
   const showPad = (role: "hauler" | "customer") => !signed[role] || redo[role];
+  const unsigned = haulerSigns && showPad("hauler") && !drawn.hauler;
 
   return (
     <>
@@ -157,42 +165,56 @@ export function SignAndComplete({
             {traps > 0 && ` from ${plural(traps, "trap")}`}
           </span>
           <span>
-            {view.report.result ??
-              (typeof question("service_result")?.answer === "string"
-                ? String(question("service_result")?.answer)
-                : "No result chosen yet")}
-            . {plural(photos, "photo")} added.
+            {resultQuestion &&
+              `${
+                view.report.result ??
+                (typeof resultQuestion.answer === "string"
+                  ? resultQuestion.answer
+                  : "No result chosen yet")
+              }. `}
+            {plural(photos, "photo")} added.
           </span>
         </div>
 
-        <label className="label" htmlFor={haulerId}>
-          Hauler printed name
-        </label>
-        <input
-          className="field"
-          id={haulerId}
-          value={hauler}
-          maxLength={120}
-          autoComplete="name"
-          onChange={(event) => setHauler(event.target.value)}
-        />
-        <span className="label">Hauler signature</span>
-        <p className="muted">
-          I certify that the pickup and service information above is accurate.
-        </p>
-        {showPad("hauler") ? (
-          <SignaturePad
-            ref={haulerPad}
-            label="Hauler signature"
-            onChange={(value) =>
-              setDrawn((current) => ({ ...current, hauler: value }))
-            }
-          />
-        ) : (
-          <SignedBox
-            signature={signed.hauler}
-            onRedo={() => setRedo((current) => ({ ...current, hauler: true }))}
-          />
+        {haulerQuestion && (
+          <>
+            <label className="label" htmlFor={haulerId}>
+              Hauler printed name
+            </label>
+            <input
+              className="field"
+              id={haulerId}
+              value={hauler}
+              maxLength={120}
+              autoComplete="name"
+              onChange={(event) => setHauler(event.target.value)}
+            />
+          </>
+        )}
+        {haulerSigns && (
+          <>
+            <span className="label">Hauler signature</span>
+            <p className="muted">
+              I certify that the pickup and service information above is
+              accurate.
+            </p>
+            {showPad("hauler") ? (
+              <SignaturePad
+                ref={haulerPad}
+                label="Hauler signature"
+                onChange={(value) =>
+                  setDrawn((current) => ({ ...current, hauler: value }))
+                }
+              />
+            ) : (
+              <SignedBox
+                signature={signed.hauler}
+                onRedo={() =>
+                  setRedo((current) => ({ ...current, hauler: true }))
+                }
+              />
+            )}
+          </>
         )}
 
         <span className="label">
@@ -210,35 +232,45 @@ export function SignAndComplete({
           </SegmentedOption>
         </Segmented>
 
-        <label className="label" htmlFor={customerId}>
-          Customer name
-        </label>
-        <input
-          className="field"
-          id={customerId}
-          value={customer}
-          maxLength={120}
-          onChange={(event) => setCustomer(event.target.value)}
-        />
-        <span className="label">
-          Customer acknowledgment
-          {open === true ? ", needed: the restaurant is open" : ", optional"}
-        </span>
-        {showPad("customer") ? (
-          <SignaturePad
-            ref={customerPad}
-            label="Customer signature"
-            onChange={(value) =>
-              setDrawn((current) => ({ ...current, customer: value }))
-            }
-          />
-        ) : (
-          <SignedBox
-            signature={signed.customer}
-            onRedo={() =>
-              setRedo((current) => ({ ...current, customer: true }))
-            }
-          />
+        {customerQuestion && (
+          <>
+            <label className="label" htmlFor={customerId}>
+              Customer name
+            </label>
+            <input
+              className="field"
+              id={customerId}
+              value={customer}
+              maxLength={120}
+              onChange={(event) => setCustomer(event.target.value)}
+            />
+          </>
+        )}
+        {customerSigns && (
+          <>
+            <span className="label">
+              Customer acknowledgment
+              {open === true
+                ? ", needed: the restaurant is open"
+                : ", optional"}
+            </span>
+            {showPad("customer") ? (
+              <SignaturePad
+                ref={customerPad}
+                label="Customer signature"
+                onChange={(value) =>
+                  setDrawn((current) => ({ ...current, customer: value }))
+                }
+              />
+            ) : (
+              <SignedBox
+                signature={signed.customer}
+                onRedo={() =>
+                  setRedo((current) => ({ ...current, customer: true }))
+                }
+              />
+            )}
+          </>
         )}
         {error && <Notice tone="error">{error.message}</Notice>}
         {missing.length > 0 && (
@@ -267,14 +299,14 @@ export function SignAndComplete({
       <footer className="mobile__footer">
         <Button
           variant="secondary"
-          disabled={busy || (showPad("hauler") && !drawn.hauler)}
+          disabled={busy || unsigned}
           onClick={() => void complete(true)}
           style={{ flex: 1, minHeight: 54 }}
         >
           Take payment
         </Button>
         <Button
-          disabled={busy || (showPad("hauler") && !drawn.hauler)}
+          disabled={busy || unsigned}
           onClick={() => void complete(false)}
           style={{ flex: 1.4, minHeight: 54, fontSize: 16 }}
         >

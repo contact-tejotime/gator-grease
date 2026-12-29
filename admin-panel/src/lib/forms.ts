@@ -48,7 +48,7 @@ export type FormQuestion = {
   choices: string[];
   skipIfKey: string | null;
   skipIfValue: string | null;
-  /** Feeds the report, the totals or the manifest: it cannot be removed. */
+  /** Feeds the report, the totals or the manifest: its type stays. */
   system: boolean;
 };
 

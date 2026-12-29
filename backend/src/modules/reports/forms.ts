@@ -179,7 +179,7 @@ const newKey = () => `q_${randomBytes(6).toString("hex")}`;
 
 /**
  * Checks the questions of a new version against the version before it: the
- * system questions stay, keep their type, and their keys are unique.
+ * system questions that stay keep their type, and the keys are unique.
  */
 function checkQuestions(
   input: QuestionInput[],
@@ -194,7 +194,7 @@ function checkQuestions(
     if (seen.has(key)) fields[`${field}.key`] = "This key is used twice.";
     seen.add(key);
     const old = previous.get(key);
-    const system = old?.system ?? (isSystemKey(key) && before.length === 0);
+    const system = old?.system ?? isSystemKey(key);
     if (old?.system && old.type !== question.type) {
       fields[`${field}.type`] =
         `"${old.text}" feeds the report: its type cannot change.`;
@@ -228,11 +228,6 @@ function checkQuestions(
   });
   if (questions.length === 0) {
     fields.questions = "Add at least one question.";
-  }
-  for (const question of before) {
-    if (question.system && !seen.has(question.key)) {
-      fields.questions = `"${question.text}" feeds the report or the manifest. It can be moved or reworded, not removed.`;
-    }
   }
   for (const [index, question] of questions.entries()) {
     if (!question.skipIfKey) continue;

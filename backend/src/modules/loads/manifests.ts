@@ -142,11 +142,28 @@ async function fillIn(
       ).values
     : new Map<string, unknown>();
   const signed = await executor
-    .select({ role: signatures.role, fileId: signatures.fileId })
+    .select({
+      role: signatures.role,
+      name: signatures.name,
+      fileId: signatures.fileId,
+    })
     .from(signatures)
     .where(eq(signatures.jobId, job.id));
   const fileOf = (role: string) =>
     signed.find((row) => row.role === role)?.fileId ?? null;
+  const signerOf = (role: string) =>
+    signed.find((row) => row.role === role)?.name ?? "";
+  const [completer] = report?.completedBy
+    ? await executor
+        .select({ name: users.name })
+        .from(users)
+        .where(eq(users.id, report.completedBy))
+    : [];
+  // A form may leave the names out: then whoever signed or did the job counts.
+  const haulerName =
+    text(values.get(SYSTEM_KEYS.haulerName)) ||
+    signerOf("hauler") ||
+    (completer?.name ?? "");
 
   const [load] = manifest.loadId
     ? await executor
@@ -202,9 +219,7 @@ async function fillIn(
       licenseNumber: company.licenseNumber ?? "",
       contactName: company.contactName ?? "",
       contactEmail: company.contactEmail ?? company.email ?? "",
-      driverName:
-        text(values.get(SYSTEM_KEYS.driverName)) ||
-        text(values.get(SYSTEM_KEYS.haulerName)),
+      driverName: text(values.get(SYSTEM_KEYS.driverName)) || haulerName,
       truckCapacityGallons: truck
         ? tanks.reduce((sum, gallons) => sum + gallons, 0)
         : null,
@@ -233,10 +248,10 @@ async function fillIn(
       trapCondition:
         text(values.get(SYSTEM_KEYS.trapCondition)) || (report?.result ?? ""),
       trapGallons,
-      haulerName: text(values.get(SYSTEM_KEYS.haulerName)),
+      haulerName,
       signedOn,
       operatorName: customerSigned
-        ? text(values.get(SYSTEM_KEYS.customerName))
+        ? text(values.get(SYSTEM_KEYS.customerName)) || signerOf("customer")
         : "",
     },
     disposal: recorded

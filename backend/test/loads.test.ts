@@ -812,6 +812,55 @@ describe("truck loads", () => {
     await otherOffice("post", "/loads", { truckId: second }).expect(400);
   });
 
+  it("takes the names from who signed when the form does not ask for them", async () => {
+    const made = await owner("post", "/forms", { name: "Without names" });
+    const form = made.body as Json & {
+      questions: (Record<string, unknown> & { key: string })[];
+    };
+    const names: string[] = [
+      SYSTEM_KEYS.driverName,
+      SYSTEM_KEYS.haulerName,
+      SYSTEM_KEYS.customerName,
+    ];
+    const saved = await owner("put", `/forms/${form.id}`, {
+      name: "Without names",
+      badge: "Service report",
+      questions: form.questions
+        .filter((question) => !names.includes(question.key))
+        .map((question) => ({
+          key: question.key,
+          text: question.text,
+          type: question.type,
+          required: question.required,
+          help: question.help,
+          choices: question.choices,
+          skipIfKey: question.skipIfKey,
+          skipIfValue: question.skipIfValue,
+        })),
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    await owner("patch", `/job-templates/${cleaningId}`, {
+      formId: form.id,
+    }).expect(200);
+    try {
+      const { job } = await completedJob(20);
+      const open = (await loadsOf()).trucks.find(
+        (item) => item.id === truck,
+      )?.openLoad;
+      const pickup = open?.pickups.find((item) => item.jobId === job.id);
+      const view = await manifestOf(pickup?.manifest?.id ?? "");
+      expect(view.printed).toMatchObject({
+        hauler: { driverName: "Luis Ramos" },
+        originator: { haulerName: "Luis Ramos", operatorName: "Ken Wu" },
+      });
+      expect(view.missing.filter((item) => item.fix === "report")).toEqual([]);
+    } finally {
+      await owner("patch", `/job-templates/${cleaningId}`, {
+        formId: null,
+      }).expect(200);
+    }
+  });
+
   it("follows a rule change on the manifests not sent yet", async () => {
     const list = (await office("get", "/manifests?view=to_send")).body as {
       manifests: (Json & { dueOn: string | null; status: string })[];

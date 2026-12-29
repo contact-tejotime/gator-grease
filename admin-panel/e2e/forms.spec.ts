@@ -26,16 +26,19 @@ test("an admin builds a form; once removed it is only read", async ({
   await expect(table.locator("tbody tr")).toHaveCount(23);
   await expectGoodLayout(page, "form-builder");
 
-  // A system question keeps its type and cannot go.
+  // A system question keeps its type; it can go like any other.
   await table.getByRole("button", { name: "Trap 1 gallons removed" }).click();
   await expect(
     page.getByRole("combobox", { name: "Answer type" }),
   ).toBeDisabled();
-  await expect(
-    page.getByRole("button", { name: "Remove question" }),
-  ).toBeDisabled();
+  await table.getByRole("button", { name: "Driver name" }).click();
+  await page.getByRole("button", { name: "Remove question" }).click();
+  await expect(table.locator("tbody tr")).toHaveCount(22);
+  await expect(table.getByRole("button", { name: "Driver name" })).toHaveCount(
+    0,
+  );
 
-  // A new question with options, after question 18.
+  // A new question with options, after question 17.
   await table.getByRole("button", { name: "Service result" }).click();
   await page.getByRole("button", { name: "Add question" }).click();
   await page
@@ -50,8 +53,8 @@ test("an admin builds a form; once removed it is only read", async ({
   await page.getByRole("checkbox", { name: "Answer is required" }).uncheck();
   await page.getByRole("button", { name: "Save form" }).click();
   await expect(page.getByText("Saved as version 2.")).toBeVisible();
-  await expect(table.locator("tbody tr")).toHaveCount(24);
-  await expect(table.locator("tbody tr").nth(18)).toContainText("Grease color");
+  await expect(table.locator("tbody tr")).toHaveCount(23);
+  await expect(table.locator("tbody tr").nth(17)).toContainText("Grease color");
 
   // An empty option list is refused, at the question.
   await table.getByRole("button", { name: "Grease color" }).click();

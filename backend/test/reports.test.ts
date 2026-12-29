@@ -275,7 +275,7 @@ describe("forms", () => {
     expect(twice.status).toBe(409);
   });
 
-  it("keeps the questions that feed the report", async () => {
+  it("checks the questions of a new version", async () => {
     const form = (await owner("get", `/forms/${formId}`)).body as FormAnswer;
     const questions = form.questions.map(
       ({
@@ -305,11 +305,7 @@ describe("forms", () => {
         questions: list,
       });
 
-    const removed = await save(
-      questions.filter((item) => item.key !== SYSTEM_KEYS.fogGallons),
-    );
-    expect(removed.status).toBe(400);
-    expect(errorOf(removed).fields?.questions).toContain("not removed");
+    expect(errorOf(await save([])).fields).toHaveProperty("questions");
 
     const retyped = await save(
       questions.map((item) =>
@@ -818,6 +814,42 @@ describe("the report on the phone", () => {
 });
 
 describe("completing the job", () => {
+  it("completes with a form that dropped every question it started with", async () => {
+    const made = await owner("post", "/forms", { name: "One question" });
+    const form = made.body as FormAnswer;
+    const saved = await owner("put", `/forms/${form.id}`, {
+      name: "One question",
+      badge: "Service report",
+      questions: [{ text: "All done?", type: "text", required: true }],
+    });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect((saved.body as FormAnswer).questions).toHaveLength(1);
+    await owner("patch", `/job-templates/${cleaningId}`, {
+      formId: form.id,
+    }).expect(200);
+    try {
+      const { job } = await startedJob();
+      await start(job.id);
+      const report = await reportOf(job.id);
+      expect(report.questions).toHaveLength(1);
+      await answer(job.id, report.questions[0]?.id ?? "", "Yes").expect(200);
+      // Open for business, and still nobody is asked to sign.
+      const done = await luisPhone("post", `/tech/jobs/${job.id}/complete`, {
+        openForBusiness: true,
+      });
+      expect(done.status, JSON.stringify(done.body)).toBe(200);
+      expect(done.body).toMatchObject({
+        job: { status: "completed" },
+        gallons: { total: 0 },
+      });
+      await office("get", `/jobs/${job.id}/report/pdf`).expect(200);
+    } finally {
+      await owner("patch", `/job-templates/${cleaningId}`, {
+        formId: null,
+      }).expect(200);
+    }
+  });
+
   it("refuses until every answer, photo, damage note and signature is there", async () => {
     const { job } = await startedJob();
     await start(job.id);

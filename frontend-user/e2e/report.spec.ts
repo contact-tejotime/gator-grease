@@ -22,7 +22,7 @@ async function post(page: Page, url: string, data: object) {
 }
 
 /** The office makes a job at a new restaurant and books it for Luis. */
-async function jobForLuis(page: Page) {
+async function jobForLuis(page: Page, templateId?: string) {
   await logInAs(page, "drashya@example.com", OFFICE_SITE);
   const name = unique("Heron Grill");
   const { locationId } = await post(page, api("/customers"), {
@@ -36,7 +36,10 @@ async function jobForLuis(page: Page) {
       traps: [{ kind: "inside_trap", capacityGallons: 50 }],
     },
   });
-  const { job } = await post(page, api("/jobs"), { locationId });
+  const { job } = await post(page, api("/jobs"), {
+    locationId,
+    templateId,
+  });
   const jobId = (job as { id: string }).id;
   await post(page, api(`/jobs/${jobId}/make-work-order`), {});
   const staff = (await (await page.request.get(api("/staff"))).json()) as {
@@ -183,6 +186,53 @@ test("Luis fills in the report, signs and completes the job", async ({
   await page.goto(`/tech/jobs/${jobId}/report?q=3`);
   await expect(
     page.getByText("This report is signed and locked."),
+  ).toBeVisible();
+});
+
+test("the Sign screen leaves out what the form does not ask", async ({
+  page,
+}) => {
+  await logInAs(page, "drashya@example.com", OFFICE_SITE);
+  const form = await post(page, api("/forms"), { name: unique("Short form") });
+  const saved = await page.request.put(api(`/forms/${String(form.id)}`), {
+    data: {
+      name: form.name,
+      badge: "Service report",
+      questions: [{ text: "All done?", type: "text", required: true }],
+    },
+  });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const template = await post(page, api("/job-templates"), {
+    name: unique("Quick visit"),
+    description: "Quick visit",
+    instructions: null,
+    category: "standard",
+    addsCleaningPrice: true,
+    createsManifest: true,
+    durationMinutes: 60,
+    formId: form.id,
+    lines: [],
+  });
+
+  const { jobId } = await jobForLuis(page, String(template.id));
+  await logInAs(page, "luis@example.com");
+  await post(page, `/api/v1/tech/jobs/${jobId}/start`, {});
+  await page.goto(`/tech/jobs/${jobId}/report`);
+  await expect(heading(page)).toHaveText("All done?");
+  await page.getByRole("textbox", { name: "All done?" }).fill("Yes");
+  await page.getByRole("button", { name: "Sign and complete" }).click();
+
+  await expect(
+    page.getByRole("heading", { name: "Sign and complete" }),
+  ).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: /signature/ })).toHaveCount(0);
+  await expectGoodLayout(page, "tech-sign-short");
+  // Open for business, and nobody has to sign.
+  await page.getByRole("button", { name: "Yes, open" }).click();
+  await page.getByRole("button", { name: "Complete job" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Job complete" }),
   ).toBeVisible();
 });
 
