@@ -198,7 +198,6 @@ export const afterAccept: AfterAccept[] = [];
 export async function acceptQuote(
   context: AppContext,
   token: string,
-  name: string,
 ): Promise<void> {
   const { companyId, recordId } = await openRecordLink(context, "quote", token);
   await context.db.transaction(async (tx) => {
@@ -214,6 +213,8 @@ export async function acceptQuote(
       );
     }
     const company = await loadCompany(tx, companyId);
+    const { customer } = await readJob({ db: tx }, companyId, job.id);
+    const name = customer.billingName ?? customer.name;
     await tx
       .update(quotes)
       .set({ acceptedAt: context.now(), acceptedName: name })

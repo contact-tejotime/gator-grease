@@ -163,3 +163,59 @@ test("the customer list knows who is on a contract", async ({ page }) => {
   await expect(page.getByText(/Overdue, /).first()).toBeVisible();
   await expect(page.getByRole("link", { name: "Coral Cafe" })).toHaveCount(0);
 });
+
+test("a weekly work order books its next weeks by itself", async ({ page }) => {
+  const name = unique("Weekly Diner");
+  const { locationId } = await post(page, "/customers", {
+    name,
+    documentsEmail: "ana@weekly.example",
+    location: {
+      name,
+      address: "8 Harbor Way",
+      city: "Naples",
+      county: "Collier",
+      traps: [{ kind: "inside_trap", capacityGallons: 25 }],
+    },
+  });
+  const { job } = await post(page, "/jobs", { locationId });
+  const { id } = job as { id: string };
+  await page.goto(`/jobs/${id}`);
+  await button(page, "Every week").click();
+  await page.getByRole("radio", { name: /Work order/ }).check({ force: true });
+  await button(page, "Make work order").first().click();
+  const contract = page.getByRole("link", { name: "Contract, every week" });
+  await expect(contract).toBeVisible();
+
+  const answer = await page.request.get(
+    `/api/v1/dispatch/suggestions?jobId=${id}`,
+  );
+  const { options } = (await answer.json()) as {
+    options: { technicianId: string; date: string; time: string }[];
+  };
+  const [slot] = options;
+  if (!slot) throw new Error("No free time to book.");
+  await post(page, "/bookings", {
+    jobId: id,
+    technicianId: slot.technicianId,
+    date: slot.date,
+    time: slot.time,
+  });
+
+  await contract.click();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
+  await expect(page.getByText(/Fixed date at/)).toBeVisible();
+  expect(
+    await page.getByRole("link", { name: /^(Job )?\d+$/ }).count(),
+  ).toBeGreaterThanOrEqual(5);
+  await expectGoodLayout(page, "contract-weekly");
+
+  // Two weeks on, the month shows the visit as booked.
+  const later = new Date(Date.parse(slot.date) + 14 * 24 * 60 * 60 * 1000)
+    .toISOString()
+    .slice(0, 10);
+  await page.goto(`/dispatch?day=${later}&view=month`);
+  await expect(
+    page.locator(`a.month__day[href*="${later}"]`).getByText(/booked/),
+  ).toBeVisible();
+  await expectGoodLayout(page, "dispatch-weekly");
+});

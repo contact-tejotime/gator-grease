@@ -489,6 +489,18 @@ async function checkPlacement(
   };
 }
 
+/**
+ * What else follows when a job is booked, in the same transaction: the
+ * contracts module books the next visits of a job that repeats.
+ */
+export type BookedStep = (
+  context: Pick<AppContext, "now">,
+  tx: Transaction,
+  job: Job,
+  booking: Booking,
+) => Promise<void>;
+export const bookedSteps: BookedStep[] = [];
+
 /** The booking row, inside a transaction. The callers tell people. */
 export async function insertBooking(
   context: Pick<AppContext, "now">,
@@ -554,6 +566,7 @@ export async function insertBooking(
       text: `Booked for ${whenLabel(placement.startsAt, placement.company.timeZone)} with ${placement.person.name}${placement.truck ? ` (${placement.truck.name})` : ""}.`,
     });
     if (job.contractId) await advanceContract(tx, job, placement);
+    for (const step of bookedSteps) await step(context, tx, job, booking);
   }
   return booking;
 }

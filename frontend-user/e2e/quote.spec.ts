@@ -70,13 +70,8 @@ test("a customer asks, accepts and picks a time, without a login", async ({
   await expect(page.getByText("Your question is with us.")).toBeVisible();
 
   await button(page, "Accept quote").click();
-  await expect(page.getByText("Type your full name.")).toBeVisible();
-  await page
-    .getByRole("textbox", { name: "Type your full name to accept" })
-    .fill("Lin Chen");
-  await button(page, "Accept quote").click();
   await expect(page).toHaveURL(`${path}/accepted`);
-  await expect(page.getByText("Thank you, Lin.")).toBeVisible();
+  await expect(page.getByText(`Thank you, ${name}.`)).toBeVisible();
   await button(page, "Mornings").click();
   await expect(button(page, "Mornings")).toHaveAttribute(
     "aria-pressed",

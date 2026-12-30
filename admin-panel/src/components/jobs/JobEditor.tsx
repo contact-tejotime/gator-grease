@@ -211,7 +211,7 @@ export function JobEditor({
               onChoose={(value: Frequency | "once") =>
                 change({ frequency: value === "once" ? null : value })
               }
-              hint="After the first visit a contract books the next visits by itself, with no new quote."
+              hint="Book the first visit, and the next ones are booked by themselves, 5 weeks ahead: same time, same technician."
             />
             <Grid min={160} gap={12}>
               <SelectField
@@ -292,7 +292,7 @@ export function JobEditor({
             >
               <b>Quote</b>
               <span className="subline">
-                Customer accepts online by typing their name
+                Customer accepts online with one tap
               </span>
             </CheckField>
             <CheckField

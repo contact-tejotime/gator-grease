@@ -5,7 +5,7 @@ import type { JobRecord } from "../modules/jobs/service.ts";
 import { frequencyLabel } from "../modules/jobs/words.ts";
 import { loadLogo, Paper } from "./document.ts";
 
-/** The quote as a PDF. After acceptance it carries the typed name and time. */
+/** The quote as a PDF. After acceptance it carries the name and time. */
 export async function quotePdf(
   context: Pick<AppContext, "db" | "storage">,
   company: Company,
@@ -41,7 +41,7 @@ export async function quotePdf(
   if (quote?.acceptedAt) {
     paper.heading("Accepted");
     paper.text(
-      `Accepted online by ${quote.acceptedName ?? ""}, by typing their full name, on ${day(quote.acceptedAt)} at ${timeLabel(quote.acceptedAt, company.timeZone)}.`,
+      `Accepted online by ${quote.acceptedName ?? ""}, with the private link to this quote, on ${day(quote.acceptedAt)} at ${timeLabel(quote.acceptedAt, company.timeZone)}.`,
     );
   } else {
     paper.muted(

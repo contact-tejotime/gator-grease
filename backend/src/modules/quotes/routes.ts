@@ -45,15 +45,7 @@ export const quoteRoutes = [
     access: access.link,
     limits: WRITE_LIMIT,
     params: linkParams,
-    body: z.strictObject({
-      name: z
-        .string()
-        .trim()
-        .min(3, "Type your full name.")
-        .max(120, "Use at most 120 characters."),
-    }),
-    handler: ({ context, params, body }) =>
-      acceptQuote(context, params.token, body.name),
+    handler: ({ context, params }) => acceptQuote(context, params.token),
   }),
   route({
     method: "post",

@@ -14,6 +14,7 @@ import { tellCustomer, type Delivery } from "./notify.ts";
 import {
   customerOf,
   lockOpenJob,
+  repeatSteps,
   requireJob,
   type Job,
   type JobStatus,
@@ -61,6 +62,7 @@ export function makeWorkOrder(
       user,
       "Made a work order without an accepted quote.",
     );
+    for (const step of repeatSteps) await step(context, tx, job);
   });
 }
 

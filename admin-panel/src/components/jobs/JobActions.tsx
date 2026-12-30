@@ -247,7 +247,7 @@ function ActionDialog({
 
 function EditForm({
   common,
-  record: { job },
+  record: { job, contract },
 }: {
   common: { actions: React.ReactNode; onSaved: () => void };
   record: JobRecord;
@@ -261,7 +261,8 @@ function EditForm({
       body={(form) => ({
         description: form.text("description"),
         category: form.text("category"),
-        frequency: form.text("frequency") || null,
+        // With a contract, the contract says how often.
+        ...(!contract && { frequency: form.text("frequency") || null }),
         preferredTime: form.text("preferredTime") || null,
         durationMinutes: form.number("durationMinutes"),
         poNumber: form.text("poNumber"),
@@ -281,6 +282,12 @@ function EditForm({
               label="How often"
               name="frequency"
               defaultValue={job.frequency ?? ""}
+              disabled={!!contract}
+              hint={
+                contract
+                  ? "This job has a contract. Change or end the repeat visits there."
+                  : undefined
+              }
             >
               <option value="">One time</option>
               <Options from={FREQUENCIES} />

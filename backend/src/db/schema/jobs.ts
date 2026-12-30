@@ -420,7 +420,7 @@ export const quotes = pgTable(
     sentAt: moment("sent_at").notNull(),
     sentBy: uuid("sent_by"),
     acceptedAt: moment("accepted_at"),
-    /** The full name the customer typed. */
+    /** The customer's contact when they accepted. Older quotes: the name they typed. */
     acceptedName: text("accepted_name"),
     /** The quote as it was accepted. */
     signedFileId: uuid("signed_file_id"),

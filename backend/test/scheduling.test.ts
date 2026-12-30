@@ -1121,9 +1121,7 @@ describe("contracts", () => {
     });
     const { url } = sent.body as { url: string };
     await test
-      .guest("user")("post", `/public/quotes/${tokenOf(url)}/accept`, {
-        name: "Lin Chen",
-      })
+      .guest("user")("post", `/public/quotes/${tokenOf(url)}/accept`)
       .expect(204);
     const card = jobOf(await office("get", `/jobs/${job.id}`));
     expect(card.job.contractId).not.toBeNull();
@@ -1145,12 +1143,16 @@ describe("contracts", () => {
         priceCents: 22000,
       }),
     );
-    // Booking the visit sets the next one a month after it.
+    // Booking the visit fixes the day, the time and the technician.
     await book(job.id, { date: workday(2), time: "09:00" });
-    const after = jobOf(await office("get", `/jobs/${job.id}`));
-    expect(after.contract?.nextVisitOn).toBe(
-      nextDueDate(workday(2), "monthly"),
-    );
+    const after = (await office("get", `/contracts/${card.job.contractId}`))
+      .body as { nextVisitOn: string };
+    expect(after).toMatchObject({
+      booking: "fixed_date",
+      visitTime: "09:00",
+      technicianId: luis.id,
+    });
+    expect(after.nextVisitOn > addDays(today(), 35)).toBe(true);
     // The signed paper makes it active.
     const signed = await office(
       "put",
@@ -1164,6 +1166,137 @@ describe("contracts", () => {
       status: "active",
       signedOn: today(),
       agreement: { name: "agreement.pdf" },
+    });
+  });
+
+  describe("a work order that repeats", () => {
+    type Visits = Json & {
+      nextVisitOn: string;
+      booking: string;
+      visits: { id: string; startsAt: string | null }[];
+    };
+    const contractOf = async (id: unknown) =>
+      (await office("get", `/contracts/${String(id)}`)).body as Visits;
+    const technician = (name: string) =>
+      test.createUser(companyId, ["technician"], { name });
+    /** A weekly work order at a new place, or at this one. */
+    async function weekly(locationId?: string) {
+      const place = locationId ?? (await addPlace(office, [100])).locationId;
+      const made = await office("post", "/jobs", {
+        locationId: place,
+        templateId: cleaningId,
+        frequency: "weekly",
+      });
+      const { id } = jobOf(made).job;
+      await office("post", `/jobs/${id}/make-work-order`).expect(204);
+      const { job } = jobOf(await office("get", `/jobs/${id}`));
+      return { locationId: place, job };
+    }
+    const weeksFrom = (first: string, time = "07:00") => {
+      const days = visitDates(addDays(first, 7), "weekly", {
+        count: 9,
+        until: addDays(today(), 35),
+      });
+      return [first, ...days].map((day) =>
+        zonedMoment(day, time, TZ).toISOString(),
+      );
+    };
+
+    it("gets a contract, and its first booking books the next weeks", async () => {
+      const person = await technician("Weekly One");
+      const { job } = await weekly();
+      expect(job.contractId).not.toBeNull();
+      expect(await contractOf(job.contractId)).toMatchObject({
+        booking: "flexible",
+        frequency: "weekly",
+        status: "not_signed",
+        priceCents: 22000,
+      });
+      const first = workday(3);
+      await book(job.id, {
+        technicianId: person.id,
+        date: first,
+        time: "07:00",
+      });
+      const contract = await contractOf(job.contractId);
+      expect(contract).toMatchObject({
+        booking: "fixed_date",
+        visitTime: "07:00",
+        technicianId: person.id,
+      });
+      const starts = contract.visits.map((visit) => visit.startsAt).sort();
+      expect(starts).toEqual(weeksFrom(first));
+      expect(starts.length).toBeGreaterThanOrEqual(5);
+      // The daily job makes none of them again.
+      await planContractVisits(test.context);
+      const again = await contractOf(job.contractId);
+      expect(again.visits).toHaveLength(contract.visits.length);
+    });
+
+    it("leaves a week to schedule when the technician is busy", async () => {
+      const person = await technician("Weekly Two");
+      const first = workday(3);
+      const busy = await newWorkOrder([50]);
+      await book(busy.job.id, {
+        technicianId: person.id,
+        date: addDays(first, 7),
+        time: "07:00",
+      });
+      const { job } = await weekly();
+      await book(job.id, {
+        technicianId: person.id,
+        date: first,
+        time: "07:00",
+      });
+      const { visits } = await contractOf(job.contractId);
+      const all = weeksFrom(first);
+      expect(visits).toHaveLength(all.length);
+      expect(visits.filter((visit) => !visit.startsAt)).toHaveLength(1);
+      expect(visits.flatMap((visit) => visit.startsAt ?? []).sort()).toEqual(
+        all.filter((_, index) => index !== 1),
+      );
+    });
+
+    it("also starts when a booked job is changed to every week", async () => {
+      const person = await technician("Weekly Three");
+      const { job } = await newWorkOrder([100]);
+      const first = workday(3);
+      await book(job.id, {
+        technicianId: person.id,
+        date: first,
+        time: "07:00",
+      });
+      await office("patch", `/jobs/${job.id}`, { poNumber: "7" }).expect(200);
+      expect(
+        jobOf(await office("get", `/jobs/${job.id}`)).job.contractId,
+      ).toBeNull();
+      await office("patch", `/jobs/${job.id}`, {
+        frequency: "weekly",
+      }).expect(200);
+      const changed = jobOf(await office("get", `/jobs/${job.id}`)).job;
+      const contract = await contractOf(changed.contractId);
+      expect(contract.visits.map((visit) => visit.startsAt).sort()).toEqual(
+        weeksFrom(first),
+      );
+    });
+
+    it("joins the contract a place has, and leaves its booking alone", async () => {
+      const { locationId } = await addPlace(office, [100]);
+      const made = (
+        await office("post", "/contracts", {
+          locationId,
+          templateId: cleaningId,
+          frequency: "weekly",
+          startsOn: workday(20),
+        })
+      ).body as Visits;
+      const { job } = await weekly(locationId);
+      expect(job.contractId).toBe(made.id);
+      const person = await technician("Weekly Four");
+      await book(job.id, { technicianId: person.id, date: workday(3) });
+      const contract = await contractOf(made.id);
+      expect(contract.booking).toBe("flexible");
+      expect(contract.nextVisitOn).toBe(addDays(workday(3), 7));
     });
   });
 

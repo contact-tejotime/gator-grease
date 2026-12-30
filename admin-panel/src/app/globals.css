@@ -624,11 +624,6 @@ button {
   color: var(--color-ink);
 }
 
-/* Typed-name signature on the quote. */
-.field--signature {
-  font: italic 600 20px var(--font-signature);
-}
-
 .signature-pad {
   height: 84px;
   background: #fff;

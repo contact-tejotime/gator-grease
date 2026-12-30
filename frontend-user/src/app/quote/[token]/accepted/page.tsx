@@ -6,7 +6,7 @@ import { MobileSkeleton } from "@/components/mobile/MobileSkeleton";
 import { PreferredTimes } from "@/components/quote/PreferredTimes";
 import { TimelineItem } from "@/components/ui";
 import { apiFind } from "@/lib/api";
-import { date, firstName, localDay, money, time } from "@/lib/format";
+import { date, localDay, money, time } from "@/lib/format";
 import { quotePath, type Quote } from "@/lib/quote";
 import { routes } from "@/lib/routes";
 
@@ -52,15 +52,14 @@ async function AcceptedContent({ params }: Pick<Props, "params">) {
       </header>
       <main className="mobile__body">
         <div className="card stack gap-6 card--success">
-          <b className="text-lg">Thank you, {firstName(acceptedName)}.</b>
+          <b className="text-lg">Thank you, {acceptedName}.</b>
           <span>
             {quote.description}, {money(quote.totalCents)}
             {quote.frequency && " each visit"}.
           </span>
           <span className="muted">
             Accepted {date(localDay(acceptedAt, company.timeZone))} at{" "}
-            {time(acceptedAt, company.timeZone)} by typing &quot;{acceptedName}
-            &quot;.
+            {time(acceptedAt, company.timeZone)}.
           </span>
         </div>
         <span className="label">What happens next</span>
@@ -80,7 +79,7 @@ async function AcceptedContent({ params }: Pick<Props, "params">) {
           href={`/api/v1${quotePath(token)}/pdf`}
           target="_blank"
         >
-          Download the signed quote
+          Download the accepted quote
         </a>
       </footer>
     </>

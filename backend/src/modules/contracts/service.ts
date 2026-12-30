@@ -19,6 +19,8 @@ import {
   addDays,
   addMonths,
   daysBetween,
+  localDate,
+  localTime,
   monthRange,
   zonedMoment,
   type DateString,
@@ -32,13 +34,23 @@ import {
 } from "../customers/service.ts";
 import { saveFile } from "../files/service.ts";
 import { SYSTEM, writeDiary } from "../jobs/diary.ts";
-import { insertJob, linesOf as jobLinesOf, type Job } from "../jobs/service.ts";
+import {
+  insertJob,
+  linesOf as jobLinesOf,
+  repeatSteps,
+  type Job,
+} from "../jobs/service.ts";
 import { frequencyLabel, type Frequency } from "../jobs/words.ts";
 import { startingLines, type Line } from "../pricing/rules.ts";
 import { listPrices, requireTemplate } from "../pricing/service.ts";
 import { afterAccept } from "../quotes/service.ts";
-import { insertBooking } from "../scheduling/bookings.ts";
-import { listTrucks, requireStaff } from "../scheduling/common.ts";
+import { bookedSteps, insertBooking } from "../scheduling/bookings.ts";
+import {
+  listTrucks,
+  openBookingOf,
+  requireStaff,
+  type Booking,
+} from "../scheduling/common.ts";
 import { closedDaySet } from "../scheduling/queues.ts";
 import {
   BOOK_AHEAD_DAYS,
@@ -791,7 +803,7 @@ async function insertVisit(
  * Flexible visits show up two weeks ahead as work orders to schedule.
  */
 async function planVisitsOf(
-  context: AppContext,
+  context: Pick<AppContext, "now">,
   tx: Transaction,
   company: Company,
   contract: Contract,
@@ -834,24 +846,28 @@ async function planVisitsOf(
       );
       if (person) {
         const startsAt = zonedMoment(day, contract.visitTime, company.timeZone);
-        await insertBooking(context, tx, {
-          companyId: company.id,
-          job,
-          kind: "visit",
-          placement: {
-            company,
-            person,
-            truck: truck ?? null,
-            startsAt,
-            endsAt: new Date(
-              startsAt.getTime() + contract.durationMinutes * 60_000,
-            ),
-          },
-          estimatedGallons: job.estimatedGallons,
-          note: null,
-          createdBy: null,
-          author: SYSTEM,
-        }).catch((error: unknown) => {
+        // In a savepoint: a refused booking must not undo the job.
+        const booked = tx.transaction((inner) =>
+          insertBooking(context, inner, {
+            companyId: company.id,
+            job,
+            kind: "visit",
+            placement: {
+              company,
+              person,
+              truck: truck ?? null,
+              startsAt,
+              endsAt: new Date(
+                startsAt.getTime() + contract.durationMinutes * 60_000,
+              ),
+            },
+            estimatedGallons: job.estimatedGallons,
+            note: null,
+            createdBy: null,
+            author: SYSTEM,
+          }),
+        );
+        await booked.catch((error: unknown) => {
           // The technician is busy then: the job stays on the list to schedule.
           if (!(error instanceof Error && "code" in error)) throw error;
         });
@@ -894,9 +910,56 @@ const TIME_FOR: Record<NonNullable<Job["preferredTime"]>, string> = {
   any: "08:00",
 };
 
-/** A repeat quote that is accepted becomes a contract, not signed yet. */
-afterAccept.push(async (context, tx, job) => {
-  if (!job.frequency || job.contractId) return;
+/**
+ * The contract of a job that repeats, not signed yet. A place that has one for
+ * the same work and rhythm keeps it: the job becomes a visit of that contract.
+ */
+async function contractFromJob(
+  context: Pick<AppContext, "now">,
+  tx: Transaction,
+  job: Job,
+  from: "quote" | "work order",
+): Promise<Contract | null> {
+  if (!job.frequency) return null;
+  if (job.contractId) return requireContract(tx, job.companyId, job.contractId);
+  const every = frequencyLabel(job.frequency).toLowerCase();
+  const note = (contract: Contract, text: string) =>
+    tx
+      .update(jobs)
+      .set({ contractId: contract.id })
+      .where(eq(jobs.id, job.id))
+      .then(() =>
+        writeDiary(context, tx, {
+          companyId: job.companyId,
+          jobId: job.id,
+          kind: "status",
+          author: SYSTEM,
+          text,
+        }),
+      );
+
+  const [known] = await tx
+    .select()
+    .from(contracts)
+    .where(
+      and(
+        eq(contracts.companyId, job.companyId),
+        eq(contracts.locationId, job.locationId),
+        eq(contracts.templateId, job.templateId),
+        eq(contracts.frequency, job.frequency),
+        isNull(contracts.endedAt),
+      ),
+    )
+    .orderBy(asc(contracts.createdAt))
+    .limit(1);
+  if (known) {
+    await note(
+      known,
+      `This place has a contract already, ${every}. This job is a visit of it. The prices of the contract stay as they are.`,
+    );
+    return known;
+  }
+
   const company = await loadCompany(tx, job.companyId);
   const today = todayOf(context, company);
   const jobLinesNow = await jobLinesOf(tx, job.id);
@@ -908,16 +971,20 @@ afterAccept.push(async (context, tx, job) => {
       locationId: job.locationId,
       templateId: job.templateId,
       frequency: job.frequency,
+      // Until the first visit is booked: that gives the day and the time.
       booking: "flexible",
       startsOn: today,
-      // The accepted job is the first visit; the next one counts from it.
+      // The job itself is the first visit; the next one counts from it.
       nextVisitOn: today,
       renewsOn: addMonths(today, 12),
       yearlyIncreasePercent: 0,
       visitTime: TIME_FOR[job.preferredTime ?? "any"],
       durationMinutes: job.durationMinutes,
       category: job.category,
-      notes: `From quote ${job.number}, accepted online.`,
+      notes:
+        from === "quote"
+          ? `From quote ${job.number}, accepted online.`
+          : `From work order ${job.number}.`,
       createdBy: null,
       createdAt: context.now(),
     })
@@ -933,17 +1000,73 @@ afterAccept.push(async (context, tx, job) => {
       unitPriceCents: line.unitPriceCents,
     })),
   );
-  await tx
-    .update(jobs)
-    .set({ contractId: contract.id })
-    .where(eq(jobs.id, job.id));
-  await writeDiary(context, tx, {
-    companyId: job.companyId,
-    jobId: job.id,
-    kind: "status",
-    author: SYSTEM,
-    text: `A contract, ${frequencyLabel(job.frequency).toLowerCase()}, was made from this quote. It is not signed yet.`,
-  });
+  await note(
+    contract,
+    `A contract, ${every}, was made from this ${from}. It is not signed yet.`,
+  );
+  return contract;
+}
+
+/**
+ * The first booking of a job that repeats sets the day, the time and the
+ * technician of its contract. The next visits are then booked by themselves.
+ * A contract the office made by hand keeps the way of booking they chose.
+ */
+async function repeatBooking(
+  context: Pick<AppContext, "now">,
+  tx: Transaction,
+  job: Job,
+  contract: Contract,
+  booking: Pick<Booking, "technicianId" | "startsAt" | "endsAt">,
+): Promise<void> {
+  if (
+    contract.endedAt ||
+    contract.createdBy ||
+    contract.technicianId ||
+    contract.booking !== "flexible"
+  ) {
+    return;
+  }
+  const company = await loadCompany(tx, job.companyId);
+  const today = todayOf(context, company);
+  let next = nextDueDate(
+    localDate(booking.startsAt, company.timeZone),
+    contract.frequency,
+  );
+  while (next < today) next = nextDueDate(next, contract.frequency);
+  const [fixed] = await tx
+    .update(contracts)
+    .set({
+      booking: "fixed_date",
+      technicianId: booking.technicianId,
+      visitTime: localTime(booking.startsAt, company.timeZone),
+      durationMinutes: Math.round(
+        (booking.endsAt.getTime() - booking.startsAt.getTime()) / 60_000,
+      ),
+      nextVisitOn: next,
+    })
+    .where(eq(contracts.id, contract.id))
+    .returning();
+  if (fixed) await planVisitsOf(context, tx, company, fixed);
+}
+
+/** A repeat quote that is accepted becomes a contract. */
+afterAccept.push(async (context, tx, job) => {
+  await contractFromJob(context, tx, job, "quote");
+});
+
+/** So does a work order that repeats, also when that is chosen later. */
+repeatSteps.push(async (context, tx, job) => {
+  if (job.source === "contract") return;
+  const contract = await contractFromJob(context, tx, job, "work order");
+  const booking = contract && (await openBookingOf(tx, job.id));
+  if (booking) await repeatBooking(context, tx, job, contract, booking);
+});
+
+bookedSteps.push(async (context, tx, job, booking) => {
+  if (job.source === "contract") return;
+  const contract = await contractFromJob(context, tx, job, "work order");
+  if (contract) await repeatBooking(context, tx, job, contract, booking);
 });
 
 /** The contract of a job, for the job card. */

@@ -383,6 +383,17 @@ export type LineStep = (
 ) => Promise<void>;
 export const lineSteps: LineStep[] = [];
 
+/**
+ * What else follows when a work order repeats, in the same transaction: the
+ * contracts module makes the contract that brings the next visits.
+ */
+export type RepeatStep = (
+  context: Pick<AppContext, "now">,
+  tx: Transaction,
+  job: Job,
+) => Promise<void>;
+export const repeatSteps: RepeatStep[] = [];
+
 export async function updateJob(
   context: AppContext,
   user: CurrentUser,
@@ -463,6 +474,10 @@ export async function updateJob(
     await noteNewPrice(context, tx, user, job, before);
     for (const step of lineSteps)
       await step(context, tx, { job, author: user });
+    if (details.frequency && job.status === "work_order") {
+      const changed = await requireJob(tx, companyId, id);
+      for (const step of repeatSteps) await step(context, tx, changed);
+    }
   });
   return readJob(context, companyId, id);
 }

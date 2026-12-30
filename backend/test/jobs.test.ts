@@ -335,10 +335,9 @@ describe("a quote, from sent to accepted", () => {
     await visitor("post", `${page}/question`, {
       text: "Can you come before 9?",
     }).expect(204);
-    await visitor("post", `${page}/accept`, { name: "L" }).expect(400);
-    await visitor("post", `${page}/accept`, { name: "Lin Chen" }).expect(204);
-    // Tapping twice is fine, and does not change the name.
-    await visitor("post", `${page}/accept`, { name: "Someone" }).expect(204);
+    await visitor("post", `${page}/accept`).expect(204);
+    // Tapping twice is fine.
+    await visitor("post", `${page}/accept`).expect(204);
     await visitor("patch", `${page}/preferred-time`, {
       preferredTime: "mornings",
     }).expect(204);
@@ -381,9 +380,7 @@ describe("a quote, from sent to accepted", () => {
     expect(
       (await visitor("get", `/public/quotes/${token}`)).body,
     ).toMatchObject({ state: "closed" });
-    const late = await visitor("post", `/public/quotes/${token}/accept`, {
-      name: "Lin Chen",
-    });
+    const late = await visitor("post", `/public/quotes/${token}/accept`);
     expect(errorOf(late).code).toBe("quote_closed");
     await visitor("get", `/public/quotes/${"x".repeat(43)}`).expect(404);
 
