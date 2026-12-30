@@ -51,6 +51,11 @@ import { coversVisits, savedCardOf, type OnlinePayment } from "./summary.ts";
 
 const CUSTOMER: Author = { name: "Customer, online" };
 const MINUTE = 60_000;
+/**
+ * Most customers take another card right away. Only who has not paid by then
+ * gets an email about a declined one.
+ */
+const DECLINE_WAIT_SECONDS = 3 * 60;
 
 /** The pay page can be down while everything else works. */
 const notNow = () =>
@@ -375,9 +380,26 @@ async function writeDown(
   const from = facts.label ?? row.label ?? "a bank account";
 
   switch (facts.status) {
-    case "open":
-      await change({ nextCheckAt: nextCheckAt(context.now(), row) });
+    case "open": {
+      await change({
+        reason: facts.reason ?? row.reason,
+        nextCheckAt: nextCheckAt(context.now(), row),
+      });
+      // The first declined try on this page. More of them make no more emails.
+      if (!facts.reason || row.reason) return;
+      await noteOnJobs(context, tx, invoice, {
+        kind: "status",
+        author: CUSTOMER,
+        text: `Online payment of ${moneyLabel(row.amountCents)} for invoice ${label} was declined${facts.label ? `, ${facts.label}` : ""}: ${facts.reason}`,
+      });
+      await context.queue.send(
+        tx,
+        "payment-declined",
+        { onlinePaymentId: id },
+        { afterSeconds: DECLINE_WAIT_SECONDS },
+      );
       return;
+    }
 
     case "expired":
       if (row.status === "expired") return;
@@ -458,6 +480,47 @@ async function paymentFailed(
     failed: card
       ? `We could not charge your saved card${from ? `, ${from}` : ""}.`
       : `Your bank payment of ${moneyLabel(row.amountCents)} did not go through.`,
+  });
+}
+
+/**
+ * Some minutes after a card, Apple Pay or the like was declined on Stripe's
+ * page. A customer who has not paid another way gets an email with the link.
+ */
+export async function tellOfDecline(
+  context: AppContext,
+  id: string,
+): Promise<void> {
+  // They may have paid a moment ago.
+  await settlePayment(context, id);
+  const [row] = await context.db
+    .select()
+    .from(onlinePayments)
+    .where(eq(onlinePayments.id, id));
+  if (!row || (row.status !== "open" && row.status !== "expired")) return;
+  await context.db.transaction(async (tx) => {
+    const company = await loadCompany(tx, row.companyId);
+    const invoice = await lockInvoice(tx, row.companyId, row.invoiceId);
+    // Still on site with the technician: the invoice goes out after that.
+    if (invoice.status === "draft") return;
+    const summary = summarize(
+      invoice,
+      (await paidOf(tx, [invoice.id])).get(invoice.id),
+      todayOf(context, company),
+    );
+    if (
+      summary.state === "void" ||
+      summary.onItsWay ||
+      summary.balanceCents === 0
+    ) {
+      return;
+    }
+    await sendNow(context, tx, {
+      company,
+      invoice,
+      author: SYSTEM,
+      failed: `Your payment of ${moneyLabel(row.amountCents)}${row.label ? ` with ${row.label}` : ""} did not go through.`,
+    });
   });
 }
 

@@ -7,6 +7,7 @@ import {
   closePayPages,
   handleNews,
   settlePayment,
+  tellOfDecline,
 } from "../modules/online/service.ts";
 import { sendVisitReminders } from "../modules/scheduling/reminders.ts";
 import type { JobHandlers } from "./queue.ts";
@@ -35,6 +36,8 @@ export function createJobHandlers(context: AppContext): JobHandlers {
     "close-pay-pages": ({ invoiceId }) => closePayPages(context, invoiceId),
     "charge-saved-card": ({ onlinePaymentId }) =>
       settlePayment(context, onlinePaymentId),
+    "payment-declined": ({ onlinePaymentId }) =>
+      tellOfDecline(context, onlinePaymentId),
     "forget-card": async ({ stripeCardId }) =>
       context.stripe?.removeCard(stripeCardId),
   };

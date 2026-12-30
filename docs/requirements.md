@@ -283,6 +283,7 @@ The form in the video is Florida’s, and it states the 30-day and one-year rule
 - A customer can save a card or bank account when paying and agree to automatic payment. Later visits are then charged when the job is completed, and the customer gets the receipt and the report. (Spoken) Built for cards only: a bank payment takes days each time and can still fail.
 - The product works with Stripe and PayPal. The client said Stripe is cheaper and that PayPal is used on site today. (Spoken) Built with Stripe. PayPal is not connected.
 - A card is taken on site with a card reader the system talks to, or on the customer’s own phone from a QR code or link. Tap to pay on the technician’s phone needs an app, as explained under “What the client said out loud”. (Proposed) Built: the QR code. A payment on the company’s own card reader is recorded by hand.
+- When an online payment fails, by card, Apple Pay, Google Pay, bank or saved card, the customer gets an email with the link to pay again. (Spoken)
 - An admin gives money back from the invoice, all of it or a part. After a refund nothing is owed. When the customer’s bank takes the money back, the invoice is due again. (Proposed)
 
 ### 12. Customer portal

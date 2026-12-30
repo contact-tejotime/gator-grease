@@ -17,6 +17,11 @@ type Page = PageInput & {
   sessionId: string;
   status: "open" | "expired" | "complete";
   intentId: string | null;
+  /** The last try, when it was declined. The page stays open. */
+  declined: Pick<
+    PaymentFacts,
+    "intentId" | "method" | "label" | "reason"
+  > | null;
 };
 type Payment = { rowId: string | null; facts: PaymentFacts };
 
@@ -82,7 +87,7 @@ export function createFakeStripe(
   ): string {
     const page = pageOf(sessionId);
     if (page.status !== "open") throw new Error("This page is closed.");
-    const intentId = number("pi");
+    const intentId = page.declined?.intentId ?? number("pi");
     const card = page.save ? number("pm") : null;
     if (card) cards.add(card);
     payments.set(intentId, {
@@ -127,6 +132,7 @@ export function createFakeStripe(
             sessionId: number("cs_test"),
             status: "open",
             intentId: null,
+            declined: null,
           };
           pages.set(page.sessionId, page);
           calls.push("page");
@@ -153,7 +159,7 @@ export function createFakeStripe(
     readPage(sessionId) {
       return Promise.resolve().then(() => {
         answer();
-        const { status, intentId, amountCents } = pageOf(sessionId);
+        const { status, intentId, amountCents, declined } = pageOf(sessionId);
         return intentId
           ? paymentOf(intentId).facts
           : {
@@ -161,6 +167,7 @@ export function createFakeStripe(
               status: status === "expired" ? "expired" : "open",
               intentId: null,
               amountCents,
+              ...(status === "open" && declined),
             };
       });
     },
@@ -269,6 +276,19 @@ export function createFakeStripe(
     pageAt: (url: string) => pageOf(url.split("/").at(-1) ?? ""),
     payByCard: (url: string, label = "Visa ending 4242") =>
       pay(url.split("/").at(-1) ?? "", "card", "paid", label),
+    /** The card is declined. The customer can try again on the same page. */
+    decline(url: string, reason: string, label = "Visa ending 0002") {
+      const page = pageOf(url.split("/").at(-1) ?? "");
+      pages.set(page.sessionId, {
+        ...page,
+        declined: {
+          intentId: page.declined?.intentId ?? number("pi"),
+          method: "card",
+          label,
+          reason,
+        },
+      });
+    },
     payByBank: (url: string) =>
       pay(
         url.split("/").at(-1) ?? "",

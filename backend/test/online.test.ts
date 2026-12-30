@@ -330,6 +330,100 @@ describe("paying from a bank account", () => {
   });
 });
 
+describe("a card that is declined on Stripe's page", () => {
+  const REASON = "Your card was declined.";
+  /** Stripe's message about the page of this address. */
+  const hear = (url: string) =>
+    handleNews(test.context, {
+      kind: "payment",
+      rowId: fake.pageAt(url).rowId,
+      sessionId: null,
+      intentId: fake.pageAt(url).declined?.intentId ?? null,
+    });
+  const failedMails = async () =>
+    (await sentNow()).filter((mail) =>
+      mail.subject.startsWith("Payment did not go through"),
+    );
+
+  it("is told to the customer once, with a link that works", async () => {
+    const { invoiceId, jobId, token, mail } = await sentVisit();
+    const url = await openPage(token);
+    fake.decline(url, REASON, "Apple Pay, Visa ending 0002");
+    await hear(url);
+    // Nothing goes out yet: they may take another card right away.
+    expect(await failedMails()).toHaveLength(0);
+    // A second card is declined too.
+    fake.decline(url, "Your card has insufficient funds.");
+    await hear(url);
+    expect((await test.runJobs()).failed).toBe(0);
+    const mails = await failedMails();
+    expect(mails).toHaveLength(1);
+    expect(mails[0]?.to).toBe(mail?.to);
+    expect(mails[0]?.text).toContain(
+      "Your payment of $220.00 with Visa ending 0002 did not go through.",
+    );
+    expect(
+      (await diaryOf(jobId)).filter((text) => text.includes("was declined")),
+    ).toEqual([
+      expect.stringContaining(`Apple Pay, Visa ending 0002: ${REASON}`),
+    ]);
+    expect((await invoiceOf(invoiceId)).invoice.state).toBe("due");
+
+    await openPage(tokenIn(mails[0]?.text));
+    fake.payByCard(url);
+    expect((await linkPage(token, true)).state).toBe("paid");
+    expect((await onlyPayment(invoiceId)).reason).toBeNull();
+  });
+
+  it("is not told when another card worked right after", async () => {
+    const { token } = await sentVisit();
+    const url = await openPage(token);
+    fake.decline(url, REASON);
+    await hear(url);
+    // Stripe's message about this payment has not come yet.
+    fake.payByCard(url);
+    expect((await test.runJobs()).failed).toBe(0);
+    expect(await failedMails()).toHaveLength(0);
+    expect((await linkPage(token)).state).toBe("paid");
+  });
+
+  it("is not told while a bank payment is on its way", async () => {
+    const { token } = await sentVisit();
+    const url = await openPage(token);
+    fake.decline(url, REASON);
+    await hear(url);
+    fake.payByBank(url);
+    expect((await test.runJobs()).failed).toBe(0);
+    expect(await failedMails()).toHaveLength(0);
+  });
+
+  it("is not told when the office took the money or voided it", async () => {
+    const paid = await sentVisit();
+    const first = await openPage(paid.token);
+    fake.decline(first, REASON);
+    await hear(first);
+    await record(paid.invoiceId, paid.total).expect(201);
+    const voided = await sentVisit();
+    const second = await openPage(voided.token);
+    fake.decline(second, REASON);
+    await hear(second);
+    await office("post", `/invoices/${voided.invoiceId}/void`, {
+      reason: "Wrong place",
+    }).expect(200);
+    expect((await test.runJobs()).failed).toBe(0);
+    expect(await failedMails()).toHaveLength(0);
+  });
+
+  it("is found by the timed check when the message got lost", async () => {
+    const { token } = await sentVisit();
+    fake.decline(await openPage(token), REASON);
+    test.moveClock(11 * MINUTE);
+    await checkOnlinePayments(test.context);
+    expect((await test.runJobs()).failed).toBe(0);
+    expect(await failedMails()).toHaveLength(1);
+  });
+});
+
 describe("Stripe's messages", () => {
   const send = (body: string, signature?: string) => {
     const call = visitor("post", "/public/stripe/webhook").set(

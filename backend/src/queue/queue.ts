@@ -21,6 +21,8 @@ export type JobData = {
   /** The balance changed: pay pages that ask for the old one are closed. */
   "close-pay-pages": { invoiceId: string };
   "charge-saved-card": { onlinePaymentId: string };
+  /** Some minutes after a card was declined on Stripe's page. */
+  "payment-declined": { onlinePaymentId: string };
   /** A card the customer took back or replaced leaves Stripe too. */
   "forget-card": { stripeCardId: string };
 };
@@ -51,6 +53,7 @@ export type JobQueue = {
     executor: Executor,
     name: N,
     data: JobData[N],
+    options?: { afterSeconds?: number },
   ): Promise<void>;
 };
 
@@ -69,8 +72,11 @@ export function createPgBossQueue(databaseUrl: string, logger: Logger) {
   );
 
   return {
-    async send(executor, name, data) {
-      await boss.send(name, data, { db: fromDrizzle(executor, sql) });
+    async send(executor, name, data, options = {}) {
+      await boss.send(name, data, {
+        db: fromDrizzle(executor, sql),
+        ...(options.afterSeconds && { startAfter: options.afterSeconds }),
+      });
     },
 
     async start(handlers: JobHandlers): Promise<void> {

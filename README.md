@@ -121,7 +121,7 @@ Use a test key, any date in the future and any 3 digits.
 | Card | What happens |
 | --- | --- |
 | 4242 4242 4242 4242 | Paid |
-| 4000 0000 0000 0002 | Declined on Stripe's page |
+| 4000 0000 0000 0002 | Declined on Stripe's page. The customer gets an email a few minutes later |
 | 4000 0027 6000 3184 | Asks for a confirmation, then pays and can be saved. The next visit cannot be charged |
 | 4000 0000 0000 0259 | Paid, then the customer's bank asks for the money back |
 
@@ -144,6 +144,7 @@ Saved cards belong to one Stripe account: customers save them again after a chan
 **Good to know**
 
 - A bank payment takes up to 4 business days. Until then the invoice says "Payment on its way" and the service report stays held.
+- When a payment fails, the customer gets an email with the link to pay again: a card, Apple Pay or Google Pay, a bank payment and a saved card. For a card that is declined on Stripe's page it goes out 3 minutes later, once per pay page, and only if nothing was paid by then. Without the webhook, as on your computer, it takes 10 minutes or more. While the technician is still taking the payment on site, no such email goes out.
 - After a refund nothing is owed. When the customer's bank takes the money back, the invoice is due again.
 - What needs a person, such as a dispute or money that came in twice, waits under "Needs you today" on the dashboard and goes to every admin by email.
 - The customer gets the receipt from this system. Switch off Stripe's own receipts in its [email settings](https://dashboard.stripe.com/settings/emails).

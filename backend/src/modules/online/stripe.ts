@@ -24,13 +24,16 @@ export type PaymentFacts = {
    * a bank. The rest are the ends.
    */
   status: "open" | "processing" | "paid" | "failed" | "expired";
-  /** Stripe's number of the payment. Null while the page is open. */
+  /** Stripe's number of the payment. Null until the customer tries to pay. */
   intentId: string | null;
   amountCents: number;
   method: OnlineMethod | null;
   /** "Visa ending 4242" */
   label: string | null;
-  /** Why it failed, in Stripe's words for the customer. */
+  /**
+   * Why it failed, in Stripe's words for the customer. On an open page: why
+   * the last try was declined. The customer can try again there.
+   */
   reason: string | null;
   card: CardFacts | null;
 };
@@ -182,10 +185,21 @@ const reasonOf = (failure: { code?: string; message?: string } | null) =>
 const idOf = (value: string | { id: string } | null | undefined) =>
   typeof value === "string" ? value : (value?.id ?? null);
 
-/** "Visa ending 4242", "Chase ending 6789". Never more of the number. */
+const WALLETS: Record<string, string> = {
+  apple_pay: "Apple Pay",
+  google_pay: "Google Pay",
+  samsung_pay: "Samsung Pay",
+};
+
+/**
+ * "Visa ending 4242", "Apple Pay, Visa ending 4242", "Chase ending 6789".
+ * Never more of the number.
+ */
 function labelOf(method: Stripe.PaymentMethod | null): string | null {
   if (method?.card) {
-    return `${BRANDS[method.card.brand] ?? "Card"} ending ${method.card.last4}`;
+    const { brand, last4, wallet } = method.card;
+    const app = wallet ? WALLETS[wallet.type] : undefined;
+    return `${app ? `${app}, ` : ""}${BRANDS[brand] ?? "Card"} ending ${last4}`;
   }
   if (method?.us_bank_account) {
     const { bank_name: bank, last4 } = method.us_bank_account;
@@ -472,11 +486,15 @@ export function createStripe(
         return { ...nothing, status: "expired", amountCents };
       }
       const intent = session.payment_intent;
-      if (session.status !== "complete" || !intent) {
-        return { ...nothing, status: "open", amountCents };
-      }
+      if (!intent) return { ...nothing, status: "open", amountCents };
       if (typeof intent === "string") {
-        throw new Error("Stripe left out the payment of a finished page.");
+        throw new Error("Stripe left out the payment of a page.");
+      }
+      if (session.status !== "complete") {
+        // Nothing declined: the customer is still busy, with their bank perhaps.
+        return intent.last_payment_error
+          ? { ...factsOf(intent), status: "open", amountCents }
+          : { ...nothing, status: "open", amountCents };
       }
       return factsOf(intent);
     },

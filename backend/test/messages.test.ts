@@ -173,6 +173,7 @@ describe("job queue on PostgreSQL", () => {
       "check-online-payments": () => Promise.resolve(),
       "close-pay-pages": () => Promise.resolve(),
       "charge-saved-card": () => Promise.resolve(),
+      "payment-declined": () => Promise.resolve(),
       "forget-card": () => Promise.resolve(),
     });
     try {
@@ -182,6 +183,12 @@ describe("job queue on PostgreSQL", () => {
           throw new Error("roll back");
         })
         .catch(() => undefined);
+      await queue.send(
+        own,
+        "deliver-message",
+        { messageId: "much later" },
+        { afterSeconds: 3600 },
+      );
       await own.transaction((tx) =>
         queue.send(tx, "deliver-message", { messageId: "saved" }),
       );
